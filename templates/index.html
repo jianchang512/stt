@@ -153,11 +153,12 @@
       </div>
       <div id="content">
         <!-- 内容主体区域 -->
+        {% set upload_extensions = ['wav', 'mp3', 'flac', 'ogg', 'aac', 'm4a', 'mp4', 'mov', 'mkv', 'avi', 'mpeg'] %}
         <div class="layui-upload-drag layui-border-green" id="upload">
           <i class="layui-icon layui-icon-upload layui-font-green"></i>
           <div
-            data-cn="点击上传，或将音频视频文件拖拽到此处(wav,mp3,flac,mp4,mov,mkv,avi,mpeg)"
-            data-en="click to upload or drag video or audio to here(wav,mp3,flac,mp4,mov,mkv,avi,mpeg)"
+            data-cn="点击选择或拖入一个或多个音视频文件（{{ upload_extensions | join(', ') }}）"
+            data-en="Click to select or drag one or more audio or video files here ({{ upload_extensions | join(', ') }})"
           ></div>
           <div class="layui-hide my-1" id="preview">
             <div class="preview-scroll"></div>
@@ -439,7 +440,7 @@
           elem: "#upload",
           field: "audio",
           accept: "file",
-          exts: "mp4|mp3|flac|wav|aac|m4a|avi|mkv|mpeg|mov",
+          exts: {{ upload_extensions | join('|') | tojson }},
           multiple: true,
           url: "/upload", // 实际使用时改成您自己的上传接口即可。
           choose: function () {
