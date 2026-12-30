@@ -19,7 +19,7 @@ class WorkerRecoveryTests(unittest.TestCase):
         )
         with patch.multiple(start.cfg, TASK_QUEUE=tasks, MODEL_DICT={}, cc=None,
                             progressbar={}, progressresult={}), \
-                patch.object(start, "WhisperModel", side_effect=[OSError("load failed"), model]), \
+                patch.object(start, "_load_model", side_effect=[OSError("load failed"), model]), \
                 patch.object(start, "time") as clock:
             # End the loop as soon as the worker goes back to waiting for tasks.
             clock.sleep.side_effect = StopIteration

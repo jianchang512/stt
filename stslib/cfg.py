@@ -62,8 +62,6 @@ else :
 
 web_address=sets.get('web_address')
 LANG=sets.get('lang','zh')
-if LANG=='zh':
-    os.environ['HF_ENDPOINT'] = 'https://hf-mirror.com'
 devtype=sets.get('devtype')
 cuda_com_type=sets.get('cuda_com_type')
 

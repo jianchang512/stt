@@ -13,13 +13,13 @@ import warnings
 warnings.filterwarnings('ignore')
 import stslib
 from stslib import cfg, tool
+from stslib.models import resolve_model
 from stslib.cfg import ROOT_DIR
 from stslib.subtitles import SubtitleLimits
 from faster_whisper import WhisperModel
 import time
 from werkzeug.utils import secure_filename
 import uuid
-from pathlib import Path
 
 class CustomRequestHandler(WSGIHandler):
     def log_request(self):
@@ -116,37 +116,8 @@ def _load_model(name, settings):
     name = (name or "").strip()
     if not name:
         raise ValueError("请指定模型名称 / The model field is required")
-    alias = name.replace("distil-whisper-", "distil-", 1) if name.startswith("distil-whisper-") else name
-    root = Path(cfg.MODEL_DIR)
-    folder = None
-    for candidate in (name, alias):
-        # 只有单个目录名才在 models 下查找。保留 Hugging Face 的 owner/repo 形式。
-        if re.fullmatch(r"[\w-][\w.-]*", candidate) and (root / candidate).is_dir():
-            folder = root / candidate
-            break
-
-    if folder is None and settings.get("local_models_only"):
-        from faster_whisper.utils import download_model
-
-        try:
-            folder = Path(download_model(alias, cache_dir=str(root), local_files_only=True))
-        except (OSError, ValueError) as exc:
-            raise ValueError(
-                f"未找到离线模型 / No cached model for {name}. "
-                "请检查 models 目录、模型名称和 local_models_only 设置。"
-            ) from exc
-
-    if folder is not None:
-        # 缺少 tokenizer 时 faster-whisper 可能尝试联网获取分词器。
-        for filename in ("model.bin", "config.json", "tokenizer.json"):
-            path = folder / filename
-            if not path.is_file() or not path.stat().st_size:
-                raise ValueError(f"{name}: {filename} 文件缺失或为空 / missing or empty")
-    return WhisperModel(
-        str(folder) if folder is not None else alias,
-        device=settings.get("devtype"),
-        download_root=str(root),
-    )
+    path = resolve_model(name, cfg.MODEL_DIR, settings.get("local_models_only", False))
+    return WhisperModel(path, device=settings.get("devtype"), download_root=str(cfg.MODEL_DIR))
 
 
 # 后端线程处理

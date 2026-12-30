@@ -16,7 +16,7 @@ class HotwordTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home, patch.multiple(
             start.cfg, ROOT_DIR=home, MODEL_DICT={"tiny": model}, TASK_QUEUE=[task],
             progressbar={}, progressresult={},
-        ), patch.object(start, "WhisperModel", return_value=model), patch.object(start, "time") as clock:
+        ), patch.object(start, "_load_model", return_value=model), patch.object(start, "time") as clock:
             path = Path(home) / "hotwords.txt"
             path.write_text("  # 注释\n\n OpenCC \n深中通道\nNew York\nOpenCC\n", encoding="utf-8-sig")
             clock.sleep.side_effect = StopIteration

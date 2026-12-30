@@ -18,7 +18,7 @@ class SegmentTextTests(unittest.TestCase):
             with self.subTest(fmt=fmt), patch.multiple(
                 start.cfg, TASK_QUEUE=[task], MODEL_DICT={"tiny": model},
                 progressbar={}, progressresult={}, cc=None,
-            ), patch.object(start, "WhisperModel", return_value=model), \
+            ), patch.object(start, "_load_model", return_value=model), \
                     patch.object(start, "time") as clock:
                 clock.sleep.side_effect = StopIteration
                 with self.assertRaises(StopIteration):
@@ -41,6 +41,6 @@ class SegmentTextTests(unittest.TestCase):
         converter = Mock()
         converter.convert.return_value = "语音"
         with patch.object(start.cfg, "cc", converter), \
-                patch.object(start, "WhisperModel", return_value=model):
+                patch.object(start, "_load_model", return_value=model):
             self.assertEqual(start._api_process("tiny", "a.wav"), "语音")
             converter.convert.assert_called_once_with("語音")
