@@ -139,7 +139,7 @@ subtitle_gap_ms=800
     网页可设置 `default_language=multi`，两个转录接口都可传 `language=multi`。
     请选择多语言模型（例如 `tiny`，不要选 `tiny.en`），并使用支持
     `multilingual` 的 faster-whisper 版本。此模式在各音频窗口重新检测语言，
-    不自动添加默认中文提示词，仍可用 `/v1/audio/transcriptions` 传入自己的 `prompt`。
+    不自动添加默认中文提示词，仍可通过 `/api` 或 `/v1/audio/transcriptions` 传入自己的 `prompt`。
     为避免静音过滤将两种语言拼进同一检测窗口，`multi` 模式不启用 VAD。
     长停顿较多时可能耗时更长。短句和同一句内的语种切换仍可能识别错误。
     已有 `auto` 和固定语言选项继续使用原来的 VAD 设置。

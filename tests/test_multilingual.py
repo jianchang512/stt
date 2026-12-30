@@ -47,7 +47,8 @@ class MultilingualTests(unittest.TestCase):
             folder.mkdir()
             for name in ("model.bin", "config.json", "tokenizer.json"):
                 (folder / name).write_bytes(b"stub")
-            for path, prompt in (("/api", None), ("/v1/audio/transcriptions", "English and Chinese")):
+            for path, prompt in (("/api", None), ("/api", "English and Chinese"),
+                                 ("/v1/audio/transcriptions", None), ("/v1/audio/transcriptions", "English and Chinese")):
                 data = dict(model="tiny", language="multi", response_format="text",
                             file=(io.BytesIO(b"test"), "example.wav"))
                 if prompt:
@@ -59,7 +60,7 @@ class MultilingualTests(unittest.TestCase):
                 self.assertFalse(options["vad_filter"])
                 self.assertIsNone(options["language"])
                 self.assertEqual(options["initial_prompt"], prompt)
-        self.assertEqual(model.transcribe.call_count, 2)
+        self.assertEqual(model.transcribe.call_count, 4)
 
     def test_auto_and_explicit_languages_keep_the_default_prompt(self):
         for language in ("auto", "", None, "en", "zh"):

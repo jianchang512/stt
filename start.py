@@ -379,7 +379,10 @@ def _legacy_api(directory):
             print(e)
             return jsonify({"code": 1, "msg": str(e)})
         
-        raw_subtitles=_api_process(model_name=model_name,wav_file=wav_file,language=language,response_format=response_format)
+        raw_subtitles = _api_process(
+            model_name=model_name, wav_file=wav_file, language=language,
+            response_format=response_format, prompt=request.form.get("prompt"),
+        )
         # _api_process already returns the correct format (string for text/srt, list for json)
         # No need to join again - it's already processed
         return jsonify({"code": 0, "msg": 'ok', "data": raw_subtitles})
