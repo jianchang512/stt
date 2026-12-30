@@ -104,6 +104,14 @@ def upload():
         app.logger.error(f'[upload]error: {e}')
         return jsonify({'code': 2, 'msg': cfg.transobj['lang2']})
 
+def _segment_text(text):
+    text = re.sub(r'&#\d+;', '', text.replace('&#39;', "'")).strip()
+    # 单字和数字也可以是完整的回答，只跳过没有文字或数字的片段。
+    if not any(char.isalnum() for char in text):
+        return ""
+    return cfg.cc.convert(text) if cfg.cc is not None else text
+
+
 # 后端线程处理
 def shibie():
     while 1:
@@ -169,15 +177,9 @@ def shibie():
                 end = int(segment.end * 1000)
                 startTime = tool.ms_to_time_string(ms=start)
                 endTime = tool.ms_to_time_string(ms=end)
-                text = segment.text.strip().replace('&#39;', "'")
-                text = re.sub(r'&#\d+;', '', text)
-
-                # 无有效字符
-                if not text or re.match(r'^[，。、？‘’“”；：（｛｝【】）:;"\'\s \d`!@#$%^&*()_+=.,?/\\-]*$', text) or len(
-                        text) <= 1:
+                text = _segment_text(segment.text)
+                if not text:
                     continue
-                if cfg.cc is not None:
-                    text=cfg.cc.convert(text)
                 if data_type == 'json':
                     # 原语言字幕
                     raw_subtitles.append(
@@ -388,11 +390,8 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
         end = int(segment.end * 1000)
         startTime = tool.ms_to_time_string(ms=start)
         endTime = tool.ms_to_time_string(ms=end)
-        text = segment.text.strip().replace('&#39;', "'")
-        text = re.sub(r'&#\d+;', '', text)
-
-        # 无有效字符
-        if not text or re.match(r'^[，。、？''""；：（｛｝【】）:;"\'\s \d`!@#$%^&*()_+=.,?/\\-]*$', text) or len(text) <= 1:
+        text = _segment_text(segment.text)
+        if not text:
             continue
         if response_format == 'json':
             # 原语言字幕
