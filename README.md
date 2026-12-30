@@ -68,6 +68,8 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
 7. 执行  `python  start.py `，等待自动打开本地浏览器窗口。
 
+   如果只需要启动服务，在 `set.ini` 中设置 `open_browser=false` 后重启。仍可手动访问 `web_address` 配置的地址。默认值为 `true`。
+
 
 # Api接口
 

@@ -422,7 +422,8 @@ if __name__ == '__main__':
                 print('\n如果设备使用英伟达显卡并且CUDA环境已正确安装，可修改set.ini中\ndevtype=cpu 为 devtype=cuda, 然后重新启动以加快识别速度\n')
             host = cfg.web_address.split(':')
             http_server = WSGIServer((host[0], int(host[1])), app, handler_class=CustomRequestHandler)
-            threading.Thread(target=tool.openweb, args=(cfg.web_address,)).start()
+            if cfg.sets.get('open_browser', True):
+                threading.Thread(target=tool.openweb, args=(cfg.web_address,)).start()
             http_server.serve_forever()
         finally:
             if http_server:

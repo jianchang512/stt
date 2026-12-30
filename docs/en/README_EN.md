@@ -75,6 +75,8 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
 7. Execute  `python  start.py `, wait for the local browser window to open automatically.
 
+   To start the server without opening a browser, set `open_browser=false` in `set.ini` and restart. You can still visit the address configured in `web_address`. The default is `true`.
+
 
 
 
