@@ -93,15 +93,7 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
    ```bash
    pip install -r requirements.txt
    ```
-   * Em caso de erro de conflito de versão, execute:
-     ```bash
-     pip install -r requirements.txt --no-deps
-     ```
-   * Para suporte à aceleração CUDA:
-     ```bash
-     pip uninstall -y torch
-     pip install torch --index-url [https://download.pytorch.org/whl/cu121](https://download.pytorch.org/whl/cu121)
-     ```
+   * Execute `python -m pip check` e `python -c "import faster_whisper, onnxruntime"` para verificar as dependências da transcrição e do VAD. A transcrição na CPU não exige o PyTorch.
 6. **Instale o FFmpeg:**
    * **Windows:** Descompacte `ffmpeg.7z` e coloque `ffmpeg.exe` e `ffprobe.exe` no diretório do projeto.
    * **Linux/Mac:** Consulte as instruções de instalação do FFmpeg para sua distribuição.
@@ -185,7 +177,7 @@ Se o seu computador possui uma placa gráfica Nvidia, siga estes passos:
     * Na janela de comando, digite `nvcc --version` e confirme se as informações da versão são exibidas (similar à imagem abaixo).
 ![image](https://github.com/jianchang512/pyvideotrans/assets/3378335/e68de07f-4bb1-4fc9-bccd-8f841825915a)
     * Digite `nvidia-smi` e verifique se as informações de saída incluem o número da versão CUDA (similar à imagem abaixo).
-    * Execute `python testcuda.py`. Se exibir uma mensagem de sucesso, a instalação está correta. Caso contrário, revise e reinstale cuidadosamente.
+    * O diagnóstico opcional `python testcuda.py` verifica apenas o ambiente CUDA do [PyTorch](https://pytorch.org/get-started/locally/), instalado separadamente. Para o CTranslate2, consulte os [requisitos do faster-whisper](https://github.com/SYSTRAN/faster-whisper#requirements).
 ![image](https://github.com/jianchang512/pyvideotrans/assets/3378335/71f1d7d3-07f9-4579-b310-39284734006b)
 
 **Habilitando a Aceleração CUDA:**

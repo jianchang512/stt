@@ -1,5 +1,10 @@
-import torch
-from torch.backends import cudnn
+try:
+    import torch
+    from torch.backends import cudnn
+except ModuleNotFoundError as exc:
+    if exc.name != "torch":
+        raise
+    raise SystemExit("此可选的 CUDA 检查需要单独安装 PyTorch。CPU 识别无需此步骤。")
 
 if torch.cuda.is_available():
     
