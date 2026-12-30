@@ -23,6 +23,20 @@ def hotword_options():
     return {"hotwords": " ".join(words)} if words else {}
 
 
+def language_options(model, language, prompt, settings):
+    if language == "multi":
+        if getattr(getattr(model, "model", None), "is_multilingual", None) is False:
+            raise ValueError("分段检测需要多语言模型 / Select a multilingual model instead of an English-only model")
+        # 不把 multi 当成 Whisper 语言代码，也不自动添加中文提示词。
+        # VAD 会把停顿两侧的片段拼到同一识别窗口，导致不同语言共用一次检测。
+        return {"language": None, "multilingual": True, "initial_prompt": prompt or None, "vad_filter": False}
+    return {
+        "language": language if language and language != "auto" else None,
+        "initial_prompt": prompt or settings.get("initial_prompt_zh"),
+        "vad_filter": settings.get("vad"),
+    }
+
+
 def runffmpeg(arg):
     cmd = ["ffmpeg","-hide_banner","-y"]
     # if cfg.devtype =='cuda':

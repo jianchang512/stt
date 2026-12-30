@@ -105,7 +105,8 @@ language_code_list={
         "匈牙利": ['hu'],
         "罗马尼亚语": ['ro'],
         "粤语": ['yue'],
-        "自动检测":['auto']
+        "自动检测":['auto'],
+        "多语言（分段检测）": ['multi']
     },
     "en":{
         "Chinese": ['zh'],
@@ -125,7 +126,8 @@ language_code_list={
         "Hungarian": ['hu'],
         "Romanian": ['ro'],
         "Cantonese": ['yue'],
-        "Automatic Detection":['auto']
+        "Automatic Detection":['auto'],
+        "Multilingual (per segment)": ['multi']
     }
 }
 

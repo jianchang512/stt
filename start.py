@@ -148,7 +148,7 @@ def shibie():
         data_type = task['data_type']
         wav_file = task['wav_file']
         key = task['key']
-        prompt=task.get('prompt',sets.get('initial_prompt_zh'))
+        prompt = task.get("prompt")
         
         cfg.progressbar[key]=0
         print(f'{model=}')
@@ -168,9 +168,7 @@ def shibie():
                 beam_size=sets.get('beam_size'),
                 best_of=sets.get('best_of'),
                 condition_on_previous_text=sets.get('condition_on_previous_text'),
-                vad_filter=sets.get('vad'),  
-                language=language if language and language !='auto' else None, 
-                initial_prompt=prompt,
+                **tool.language_options(modelobj, language, prompt, sets),
                 **limits.options()
             )
             total_duration = round(info.duration, 2)  # Same precision as the Whisper timestamps.
@@ -381,7 +379,10 @@ def _legacy_api(directory):
             print(e)
             return jsonify({"code": 1, "msg": str(e)})
         
-        raw_subtitles=_api_process(model_name=model_name,wav_file=wav_file,language=language,response_format=response_format)
+        raw_subtitles = _api_process(
+            model_name=model_name, wav_file=wav_file, language=language,
+            response_format=response_format, prompt=request.form.get("prompt"),
+        )
         # _api_process already returns the correct format (string for text/srt, list for json)
         # No need to join again - it's already processed
         return jsonify({"code": 0, "msg": 'ok', "data": raw_subtitles})
@@ -406,9 +407,7 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
         best_of=sets.get('best_of'),
         temperature=0 if sets.get('temperature')==0 else [0.0,0.2,0.4,0.6,0.8,1.0],
         condition_on_previous_text=sets.get('condition_on_previous_text'),
-        vad_filter=sets.get('vad'),    
-        language=language if language and language !='auto' else None,
-        initial_prompt=sets.get('initial_prompt_zh') if not prompt else prompt,
+        **tool.language_options(model, language, prompt, sets),
         **limits.options()
     )
     raw_subtitles = []
