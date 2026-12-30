@@ -176,7 +176,7 @@
             <div class="">
               <select name="language">
                 {% for name,val in lang_code.items() %}
-                <option value="{{ val[0] }}">{{ name }}</option>
+                <option value="{{ val[0] }}"{% if val[0] == default_language %} selected{% endif %}>{{ name }}</option>
                 {% endfor %}
               </select>
             </div>
