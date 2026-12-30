@@ -30,6 +30,8 @@ def main(argv=None):
             parser.exit(1, f"{path} 等待响应超时，服务端可能仍在识别。请先检查服务端，再按需增大 --read-timeout。\n")
         except (OSError, ValueError) as error:
             parser.exit(1, f"{path} 请求失败：{error}\n")
+        if not isinstance(result, dict) or "code" not in result or (result["code"] == 0 and "data" not in result):
+            parser.exit(1, f"{path} 服务端响应格式不符合 /api 约定。\n")
         if result["code"] != 0:
             parser.exit(1, f"{path} 识别失败：{result.get('msg')}\n")
         print(path, result["data"], flush=True)

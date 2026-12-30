@@ -52,6 +52,29 @@ class ApiSampleTests(unittest.TestCase):
         self.assertEqual(send.call_args.kwargs["timeout"], (10, 600))
         self.assertTrue(send.call_args.kwargs["files"]["file"].closed)
 
+    def test_unexpected_json_stops_before_the_next_file(self):
+        for result in (None, [], {"error": "unavailable"}, {"code": 0}):
+            error = io.StringIO()
+            with patch.object(requests, "post") as send, \
+                    redirect_stderr(error), self.assertRaises(SystemExit) as failure:
+                send.return_value.json.return_value = result
+                self.main(self.args)
+            self.assertEqual(failure.exception.code, 1)
+            self.assertIn(str(self.files[0]), error.getvalue())
+            self.assertIn("响应格式", error.getvalue())
+            send.assert_called_once()
+            self.assertTrue(send.call_args.kwargs["files"]["file"].closed)
+
+    def test_recognition_error_keeps_the_server_message(self):
+        error = io.StringIO()
+        with patch.object(requests, "post") as send, redirect_stderr(error), \
+                self.assertRaises(SystemExit) as failure:
+            send.return_value.json.return_value = {"code": 2, "msg": "模型不可用"}
+            self.main(self.args)
+        self.assertEqual(failure.exception.code, 1)
+        self.assertIn("模型不可用", error.getvalue())
+        send.assert_called_once()
+
     def test_invalid_timeouts_fail_before_upload(self):
         for value in ("0", "-1", "nan", "inf"):
             with patch.object(requests, "post") as send, redirect_stderr(io.StringIO()), \
