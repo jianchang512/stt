@@ -481,19 +481,14 @@
                 : "Upload or conversion failed. Check the file format and FFmpeg installation.");
               return;
             }
-            const file_element = pending_files.reduce((prev, cur) => {
-              return `${prev}
-                    <div class="flex" name="${cur.data}">
-                        <span class="name">${cur.msg} ${cur.data || ""}</span>
-                        <audio src="/static/tmp/${cur.data}" controls></audio>
-                        <div class="status"></div>
-                    </div>
-                    `;
-            }, "");
-            $("#preview").removeClass("layui-hide").html(`
-                    <hr>
-                    <div class="preview-scroll">${file_element}</div>
-                `);
+            const files = $("<div>").addClass("preview-scroll");
+            for (const file of pending_files) {
+              const row = $("<div>").addClass("flex").attr("name", file.data).appendTo(files);
+              $("<span>").addClass("name").text(`${file.msg} ${file.display_name || file.data}`).appendTo(row);
+              $("<audio controls>").attr("src", "/static/tmp/" + encodeURIComponent(file.data)).appendTo(row);
+              $("<div>").addClass("status").appendTo(row);
+            }
+            $("#preview").removeClass("layui-hide").empty().append("<hr>", files);
             if (failed > 0) {
               layer.msg(language === "zh"
                 ? `成功 ${pending_files.length} 个，失败 ${failed} 个。仅识别成功上传的文件。`
@@ -504,9 +499,9 @@
           },
         });
         // 导出
-        function exportText(title, text) {
-            var file_type = $("#data_type").val();
-            var file_name = title.replace('wav', file_type.replace('text','txt'))
+        function exportText(title, text, format) {
+            const extension = format === "text" ? "txt" : format;
+            const file_name = title.replace(/\.wav$/i, "") + "." + extension;
             var blob = new Blob([text], {
               type: "text/plain",
             });
@@ -536,11 +531,10 @@
           }
           // 是否独立导出
           if($("#isIndependent").val() === 'on') {
-            var file_type = $("#data_type").val();
             [...textElList].forEach((el) => {
               var title = $(el).find(".text-res-file").text();
               var text = $(el).find("textarea").val();
-              exportText(title, text)
+              exportText(title, text, el.dataset.format);
             });
           }else {
             var exportInfos = [...textElList]
@@ -636,26 +630,19 @@
                 ...field,
                 wav_name: file.data,
               }).then(function (res) {
-                // 识别结果文本区域以及导出避免误操作
+                if (res.error || !res.res) return;
                 $(".res-placeholder").hide();
                 $("#export-btn").removeClass("layui-btn-disabled");
-                // 文件名显示
-                var texts_el = document.createElement("div");
-                texts_el.className = "text-res";
-                $(texts_el).html(
-                  `<div class="text-res-file">${res.file_name}</div>
-                    <textarea
-                        name="${res.file_name}"
-                        class="layui-textarea"
-                        cols="30"
-                        rows="10"
-                    ></textarea>`
-                );
-                $(".text-contain").append(texts_el);
-                $(texts_el).find("textarea").val(getText(res.res.result));
-                // 自动导出
+                const title = file.display_name || res.file_name;
+                const text = getText(res.res.result);
+                const result = $("<div>").addClass("text-res").appendTo(".text-contain");
+                // 导出时下拉框的选择可能已改变，保留识别任务实际使用的格式。
+                result.attr("data-format", field.data_type);
+                $("<div>").addClass("text-res-file").text(title).appendTo(result);
+                $('<textarea class="layui-textarea" cols="30" rows="10">')
+                  .attr("name", title).val(text).appendTo(result);
                 if (field.switch === "on") {
-                  exportText(res.file_name, getText(res.res.result))
+                  exportText(title, text, field.data_type);
                 }
               });
             })
