@@ -1,4 +1,5 @@
 import logging,shutil
+import tempfile
 import re
 import threading
 import sys
@@ -70,36 +71,32 @@ def upload():
     try:
         # 获取上传的文件
         audio_file = request.files['audio']
-        # 如果是mp4
-        noextname, ext = os.path.splitext(audio_file.filename)
-        ext = ext.lower()
-        # 如果是视频，先分离
-        wav_file = os.path.join(cfg.TMP_DIR, f'{noextname}.wav')
-        if os.path.exists(wav_file) and os.path.getsize(wav_file) > 0:
-            return jsonify({'code': 0, 'msg': cfg.transobj['lang1'], "data": os.path.basename(wav_file)})
-        
-        msg = ""
-        video_file = os.path.join(cfg.TMP_DIR, f'{noextname}{ext}')
-        audio_file.save(video_file)
-        params = [
-            "-i",
-            video_file,
-            "-ar",
-            "16000",
-            "-ac",
-            "1",
-            wav_file
-        ]  
+        # 同名文件也可能是不同的录音。仅将原文件名用于网页显示和导出。
+        name = os.path.basename(audio_file.filename.replace("\\", "/"))
+        stem, ext = os.path.splitext(name)
+        wav_name = f"{uuid.uuid4().hex}.wav"
+        wav_file = os.path.join(cfg.TMP_DIR, wav_name)
+        converted = False
         try:
-            rs = tool.runffmpeg(params)
+            with tempfile.TemporaryDirectory() as directory:
+                source = os.path.join(directory, "upload" + ext)
+                audio_file.save(source)
+                result = tool.runffmpeg(["-i", source, "-ar", "16000", "-ac", "1", wav_file])
+                if result != "ok":
+                    return jsonify({"code": 1, "msg": result})
+            converted = True
         except Exception as e:
             return jsonify({"code": 1, "msg": str(e)})
-        if rs != 'ok':
-            return jsonify({"code": 1, "msg": rs})
-        msg = "," + cfg.transobj['lang9']
+        finally:
+            if not converted and os.path.isfile(wav_file):
+                os.remove(wav_file)
 
-        # 返回成功的响应
-        return jsonify({'code': 0, 'msg': cfg.transobj['lang1'] + msg, "data": os.path.basename(wav_file)})
+        return jsonify({
+            "code": 0,
+            "msg": cfg.transobj["lang1"] + "," + cfg.transobj["lang9"],
+            "data": wav_name,
+            "display_name": stem + ".wav",
+        })
     except Exception as e:
         app.logger.error(f'[upload]error: {e}')
         return jsonify({'code': 2, 'msg': cfg.transobj['lang2']})
