@@ -178,6 +178,20 @@ print(transcription.text)
 ```
 
 
+## 可选的本地词表
+
+在 `set.ini` 同一目录新建 UTF-8 编码的 `hotwords.txt`，每行写一个人名、术语或短语。例如：
+
+```text
+OpenCC
+深中通道
+New York
+```
+
+网页和两个 API 在每次识别开始前读取词表，无需重启。空行、以 `#` 开头的注释和重复行会被忽略。删除或清空文件即可停用。已有的 `initial_prompt_zh` 和请求中的 `prompt` 保持原样。
+
+使用支持 `hotwords` 参数的 faster-whisper 版本（已测试 1.2.1）。这是给模型的提示，不能保证每次都识别正确。模型能接收的提示长度有限，请把重要的词放在前面。该文件对本服务的全部请求生效。
+
 # CUDA 加速支持
 
 **安装CUDA工具** [详细安装方法](https://juejin.cn/post/7318704408727519270)

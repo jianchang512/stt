@@ -1,3 +1,5 @@
+import logging
+from pathlib import Path
 import subprocess
 import sys
 import webbrowser
@@ -6,6 +8,20 @@ from datetime import timedelta
 import requests
 import stslib
 from stslib import cfg
+
+def hotword_options():
+    """每次识别前读取本地词表，保留大小写和词组中的空格。"""
+    path = Path(cfg.ROOT_DIR) / "hotwords.txt"
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeError) as exc:
+        logging.warning("Cannot read hotwords.txt (%s). Continuing without hotwords.", type(exc).__name__)
+        return {}
+    words = dict.fromkeys(line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#"))
+    return {"hotwords": " ".join(words)} if words else {}
+
 
 def runffmpeg(arg):
     cmd = ["ffmpeg","-hide_banner","-y"]

@@ -161,6 +161,7 @@ def shibie():
             limits = SubtitleLimits.from_settings(sets, data_type)
             segments,info = modelobj.transcribe(
                 wav_file,  
+                **tool.hotword_options(),
                 beam_size=sets.get('beam_size'),
                 best_of=sets.get('best_of'),
                 condition_on_previous_text=sets.get('condition_on_previous_text'),
@@ -399,6 +400,7 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
     limits = SubtitleLimits.from_settings(sets, response_format)
     segments,info = model.transcribe(
         wav_file, 
+        **tool.hotword_options(),
         beam_size=sets.get('beam_size'),
         best_of=sets.get('best_of'),
         temperature=0 if sets.get('temperature')==0 else [0.0,0.2,0.4,0.6,0.8,1.0],
