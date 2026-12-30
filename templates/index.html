@@ -454,12 +454,20 @@
 			layindex1=layer.load();
           },
           done: function (res) {
-            pending_files.push(res);
-            //$('#wav_name').val(res.data);
-            console.log(res);
+            if (res && res.code === 0 && res.data) {
+              pending_files.push(res);
+            }
           },
-          allDone: function () {
-			layer.close(layindex1)
+          allDone: function (stats) {
+            layer.close(layindex1);
+            const failed = stats.total - pending_files.length;
+            if (!pending_files.length) {
+              $("#preview").addClass("layui-hide").empty();
+              layer.msg(language === "zh"
+                ? "上传或转换失败，请检查文件格式和 FFmpeg 安装。"
+                : "Upload or conversion failed. Check the file format and FFmpeg installation.");
+              return;
+            }
             const file_element = pending_files.reduce((prev, cur) => {
               return `${prev}
                     <div class="flex" name="${cur.data}">
@@ -473,7 +481,13 @@
                     <hr>
                     <div class="preview-scroll">${file_element}</div>
                 `);
-			layer.msg(language === "zh"?'上传完成，可以点击开始识别了':'The upload is complete and you can click on Start Recognizing')
+            if (failed > 0) {
+              layer.msg(language === "zh"
+                ? `成功 ${pending_files.length} 个，失败 ${failed} 个。仅识别成功上传的文件。`
+                : `${pending_files.length} uploaded, ${failed} failed. Only uploaded files will be processed.`);
+              return;
+            }
+            layer.msg(language === "zh" ? "上传完成，可以点击开始识别了" : "Upload complete. You can start recognition.");
           },
         });
         // 导出
