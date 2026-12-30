@@ -161,7 +161,9 @@ def shibie():
 
             raw_subtitles = []
             for segment in segments:
-                cfg.progressbar[key]=round(segment.end/total_duration, 2)
+                # 前端在 100% 时停止轮询，写入完整结果前不能提前报完成。
+                if total_duration > 0:
+                    cfg.progressbar[key] = min(0.99, round(segment.end / total_duration, 2))
                 start = int(segment.start * 1000)
                 end = int(segment.end * 1000)
                 startTime = tool.ms_to_time_string(ms=start)
@@ -183,10 +185,10 @@ def shibie():
                     raw_subtitles.append(text)
                 else:
                     raw_subtitles.append(f'{len(raw_subtitles) + 1}\n{startTime} --> {endTime}\n{text}\n')
-            cfg.progressbar[key]=1
             if data_type != 'json':
                 raw_subtitles = "\n".join(raw_subtitles)
             cfg.progressresult[key]=raw_subtitles
+            cfg.progressbar[key]=1
         except Exception as e:
             cfg.progressresult[key]='error:'+str(e)
             print(str(e))
