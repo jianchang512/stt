@@ -48,6 +48,19 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 5. 如果机器拥有英伟达GPU，并正确配置了CUDA环境，将自动使用CUDA加速
 
 
+# Docker 部署（CPU）
+
+在仓库根目录构建并在本机启动。容器包含 FFmpeg 和 ffprobe，模型保存在单独的卷中。
+
+```bash
+docker build -t stt-local .
+docker run --rm --name stt-local --cpus=2 -p 127.0.0.1:9977:9977 -v stt-models:/opt/stt/models stt-local
+```
+
+用浏览器打开 [本机页面](http://127.0.0.1:9977/)。首次使用未缓存的模型时需要联网下载，建议先选 tiny。结束时按 Ctrl+C，或另开终端执行 `docker stop stt-local`。同名模型卷可供下次启动复用。
+
+镜像以普通用户运行，构建时复制项目中的 `set.ini` 并在镜像内设置 CPU、监听地址和关闭自动打开浏览器。修改其他设置后请重新构建。请检查自己的配置内容，避免发布包含私人提示词的镜像。模型、个人词表和上传目录不进入构建上下文。
+
 # 源码部署(Linux/Mac/Window)
 
 0. 要求 python 3.9->3.11
@@ -60,7 +73,7 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
 3. 激活环境，win下命令 `%cd%/venv/scripts/activate`，linux和Mac下命令 `source ./venv/bin/activate`
 
-4. 安装依赖: `pip install -r requirements.txt`,如果报版本冲突错误，请执行 `pip install -r requirements.txt --no-deps` ,如果希望支持cuda加速，继续执行代码 `pip uninstall -y torch`, `pip install torch --index-url https://download.pytorch.org/whl/cu121`
+4. 安装依赖 `python -m pip install -r requirements.txt`。在当前虚拟环境执行 `python -m pip check`，再用 `python -c "import faster_whisper, onnxruntime"` 确认识别和默认开启的 VAD 依赖都能导入。请勿跳过依赖安装。CPU 识别无需安装 PyTorch。
 
 5. win下解压 ffmpeg.7z，将其中的`ffmpeg.exe`和`ffprobe.exe`放在项目目录下, linux和mac 自行搜索 如何安装ffmpeg
 
@@ -76,6 +89,20 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
    如果只需要启动服务，在 `set.ini` 中设置 `open_browser=false` 后重启。仍可手动访问 `web_address` 配置的地址。默认值为 `true`。
 
+
+## 可选的字幕切分
+
+网页和两个 API 的 SRT、JSON 输出共用 `set.ini` 设置。例如把以下几项设好并重启，再选择 SRT 输出：
+
+```ini
+max_subtitle_chars=28
+max_subtitle_seconds=10
+subtitle_gap_ms=800
+```
+
+每条字幕以 28 个字符、10 秒为目标，词间停顿达到 800 毫秒时也另起一条。三项各自设为 0 即关闭，默认全部关闭。任一项开启后，程序会请求模型返回逐词时间戳，可能增加识别耗时。纯文字输出不受影响。
+
+只在模型给出的词边界上切分，单个词过长时保留完整词。缺少可靠词时间或词与原文不一致时保留原段，不按字数估算时间。模型的时间戳本身仍可能有偏差。
 
 # Api接口
 
@@ -118,6 +145,10 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
     file: 音视频文件，二进制上传
 
+可选的表单参数 `cleanup=true`（也可用 `1`）适用于 `/api` 和 `/v1/audio/transcriptions`。开启时，上传的原文件和转换后的 WAV 存在本次请求独立的系统临时目录中。正常返回、转换失败或识别报错后均会清理该目录。未传或设为 `false` 时保持原有保存方式。
+
+这个选项不会删除以前的文件或网页排队任务。进程被强制终止时临时目录可能残留。
+
 Api 请求示例
 
 ```python
@@ -153,6 +184,20 @@ print(transcription.text)
 ```
 
 
+## 可选的本地词表
+
+在 `set.ini` 同一目录新建 UTF-8 编码的 `hotwords.txt`，每行写一个人名、术语或短语。例如：
+
+```text
+OpenCC
+深中通道
+New York
+```
+
+网页和两个 API 在每次识别开始前读取词表，无需重启。空行、以 `#` 开头的注释和重复行会被忽略。删除或清空文件即可停用。已有的 `initial_prompt_zh` 和请求中的 `prompt` 保持原样。
+
+使用支持 `hotwords` 参数的 faster-whisper 版本（已测试 1.2.1）。这是给模型的提示，不能保证每次都识别正确。模型能接收的提示长度有限，请把重要的词放在前面。该文件对本服务的全部请求生效。
+
 # CUDA 加速支持
 
 **安装CUDA工具** [详细安装方法](https://juejin.cn/post/7318704408727519270)
@@ -166,7 +211,7 @@ print(transcription.text)
    然后继续输入`nvidia-smi`,确认有输出信息，并且能看到cuda版本号，类似该图
    ![image](https://github.com/jianchang512/pyvideotrans/assets/3378335/71f1d7d3-07f9-4579-b310-39284734006b)
 
-    然后执行 `python testcuda.py`，如果提示成功，说明安装正确，否则请仔细检查重新安装
+    可选的 `python testcuda.py` 只检查 PyTorch 的 CUDA 环境，需另行[安装 PyTorch](https://pytorch.org/get-started/locally/)。实际识别使用 CTranslate2，请按 [faster-whisper 的 GPU 依赖说明](https://github.com/SYSTRAN/faster-whisper#requirements) 检查运行环境。
     
     默认使用 cpu 运算，如果确定使用英伟达显卡，并且配置好了cuda环境，请修改 set.ini 中 `devtype=cpu`为 `devtype=cuda`,并重新启动，可使用cuda加速
 

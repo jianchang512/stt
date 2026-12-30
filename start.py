@@ -1,8 +1,10 @@
+from contextlib import nullcontext
+from tempfile import TemporaryDirectory
 import logging,shutil
+import tempfile
 import re
 import threading
 import sys
-import torch
 from flask import Flask, request, render_template, jsonify, send_from_directory,Response
 import os
 from gevent.pywsgi import WSGIServer, WSGIHandler, LoggingLogAdapter
@@ -12,6 +14,7 @@ warnings.filterwarnings('ignore')
 import stslib
 from stslib import cfg, tool
 from stslib.cfg import ROOT_DIR
+from stslib.subtitles import SubtitleLimits
 from faster_whisper import WhisperModel
 import time
 from werkzeug.utils import secure_filename
@@ -71,36 +74,32 @@ def upload():
     try:
         # 获取上传的文件
         audio_file = request.files['audio']
-        # 如果是mp4
-        noextname, ext = os.path.splitext(audio_file.filename)
-        ext = ext.lower()
-        # 如果是视频，先分离
-        wav_file = os.path.join(cfg.TMP_DIR, f'{noextname}.wav')
-        if os.path.exists(wav_file) and os.path.getsize(wav_file) > 0:
-            return jsonify({'code': 0, 'msg': cfg.transobj['lang1'], "data": os.path.basename(wav_file)})
-        
-        msg = ""
-        video_file = os.path.join(cfg.TMP_DIR, f'{noextname}{ext}')
-        audio_file.save(video_file)
-        params = [
-            "-i",
-            video_file,
-            "-ar",
-            "16000",
-            "-ac",
-            "1",
-            wav_file
-        ]  
+        # 同名文件也可能是不同的录音。仅将原文件名用于网页显示和导出。
+        name = os.path.basename(audio_file.filename.replace("\\", "/"))
+        stem, ext = os.path.splitext(name)
+        wav_name = f"{uuid.uuid4().hex}.wav"
+        wav_file = os.path.join(cfg.TMP_DIR, wav_name)
+        converted = False
         try:
-            rs = tool.runffmpeg(params)
+            with tempfile.TemporaryDirectory() as directory:
+                source = os.path.join(directory, "upload" + ext)
+                audio_file.save(source)
+                result = tool.runffmpeg(["-i", source, "-ar", "16000", "-ac", "1", wav_file])
+                if result != "ok":
+                    return jsonify({"code": 1, "msg": result})
+            converted = True
         except Exception as e:
             return jsonify({"code": 1, "msg": str(e)})
-        if rs != 'ok':
-            return jsonify({"code": 1, "msg": rs})
-        msg = "," + cfg.transobj['lang9']
+        finally:
+            if not converted and os.path.isfile(wav_file):
+                os.remove(wav_file)
 
-        # 返回成功的响应
-        return jsonify({'code': 0, 'msg': cfg.transobj['lang1'] + msg, "data": os.path.basename(wav_file)})
+        return jsonify({
+            "code": 0,
+            "msg": cfg.transobj["lang1"] + "," + cfg.transobj["lang9"],
+            "data": wav_name,
+            "display_name": stem + ".wav",
+        })
     except Exception as e:
         app.logger.error(f'[upload]error: {e}')
         return jsonify({'code': 2, 'msg': cfg.transobj['lang2']})
@@ -158,9 +157,11 @@ def shibie():
             for model_key in cfg.MODEL_DICT:
                 try:
                     cfg.MODEL_DICT[model_key]=None
-                    import torch
-                    if torch.cuda.is_available():
-                        torch.cuda.empty_cache()
+                    # CPU 识别由 faster-whisper 完成，不需要加载可选的 PyTorch。
+                    if cfg.devtype == "cuda":
+                        import torch
+                        if torch.cuda.is_available():
+                            torch.cuda.empty_cache()
                 except:
                     pass
             time.sleep(2)
@@ -189,19 +190,22 @@ def shibie():
                 cfg.progressresult[key] = "error:" + str(e)
                 continue
         try:
+            limits = SubtitleLimits.from_settings(sets, data_type)
             segments,info = modelobj.transcribe(
                 wav_file,  
+                **tool.hotword_options(),
                 beam_size=sets.get('beam_size'),
                 best_of=sets.get('best_of'),
                 condition_on_previous_text=sets.get('condition_on_previous_text'),
                 vad_filter=sets.get('vad'),  
                 language=language if language and language !='auto' else None, 
-                initial_prompt=prompt
+                initial_prompt=prompt,
+                **limits.options()
             )
             total_duration = round(info.duration, 2)  # Same precision as the Whisper timestamps.
 
             raw_subtitles = []
-            for segment in segments:
+            for segment in limits.cues(segments):
                 # 前端在 100% 时停止轮询，写入完整结果前不能提前报完成。
                 if total_duration > 0:
                     cfg.progressbar[key] = min(0.99, round(segment.end / total_duration, 2))
@@ -295,8 +299,22 @@ transcription = client.audio.transcriptions.create(
 print(transcription.text)
 
 """
+
+
+def _api_directory():
+    # 只清理当前请求独占的目录，不接受客户端指定要删除的文件。
+    if request.form.get("cleanup", "").strip().lower() in ("true", "1"):
+        return TemporaryDirectory(prefix="stt-")
+    return nullcontext(cfg.TMP_DIR)
+
+
 @app.route('/v1/audio/transcriptions', methods=['POST'])
 def transcribe_audio():
+    with _api_directory() as directory:
+        return _transcribe_audio(directory)
+
+
+def _transcribe_audio(directory):
     if 'file' not in request.files:
         return jsonify({"error": "请求中未找到文件部分"}), 400
     file = request.files['file']
@@ -317,8 +335,8 @@ def transcribe_audio():
 
     original_filename = secure_filename(file.filename)
     wav_name = str(uuid.uuid4())+f"_{original_filename}"
-    temp_original_path = os.path.join(cfg.TMP_DIR,  wav_name)
-    wav_file = os.path.join(cfg.TMP_DIR,  wav_name+"-target.wav")
+    temp_original_path = os.path.join(directory, wav_name)
+    wav_file = os.path.join(directory, wav_name+"-target.wav")
     file.save(temp_original_path)
     
     params = [
@@ -354,6 +372,11 @@ def transcribe_audio():
 # 原api接口，保留兼容
 @app.route('/api',methods=['GET','POST'])
 def api():
+    with _api_directory() as directory:
+        return _legacy_api(directory)
+
+
+def _legacy_api(directory):
     try:
         # 获取上传的文件
         audio_file = request.files['file']
@@ -364,10 +387,10 @@ def api():
         response_format = request.form.get("response_format",'srt')
 
         basename = os.path.basename(audio_file.filename)
-        video_file = os.path.join(cfg.TMP_DIR, basename)        
+        video_file = os.path.join(directory, basename)
         audio_file.save(video_file)
         
-        wav_file = os.path.join(cfg.TMP_DIR, f'{basename}-{time.time()}.wav')
+        wav_file = os.path.join(directory, f'{basename}-{time.time()}.wav')
         params = [
             "-i",
             video_file,
@@ -404,18 +427,21 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
     except Exception as e:
         raise
         
+    limits = SubtitleLimits.from_settings(sets, response_format)
     segments,info = model.transcribe(
         wav_file, 
+        **tool.hotword_options(),
         beam_size=sets.get('beam_size'),
         best_of=sets.get('best_of'),
         temperature=0 if sets.get('temperature')==0 else [0.0,0.2,0.4,0.6,0.8,1.0],
         condition_on_previous_text=sets.get('condition_on_previous_text'),
         vad_filter=sets.get('vad'),    
         language=language if language and language !='auto' else None,
-        initial_prompt=sets.get('initial_prompt_zh') if not prompt else prompt
+        initial_prompt=sets.get('initial_prompt_zh') if not prompt else prompt,
+        **limits.options()
     )
     raw_subtitles = []
-    for  segment in segments:
+    for segment in limits.cues(segments):
         start = int(segment.start * 1000)
         end = int(segment.end * 1000)
         startTime = tool.ms_to_time_string(ms=start)

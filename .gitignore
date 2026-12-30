@@ -13,3 +13,4 @@ ffmpeg
 static/tmp
 static/file
 stslib/__pycache__
+/hotwords.txt
