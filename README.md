@@ -151,18 +151,30 @@ subtitle_gap_ms=800
 
 这个选项不会删除以前的文件或网页排队任务。进程被强制终止时临时目录可能残留。
 
-Api 请求示例
+### 批量上传和长音频
+
+网页可以一次选择多个文件，上传完成后点击「立即开始识别」。`/api` 每次接收一个文件。
+先启动本地服务，在项目目录另开终端。示例客户端会依次提交每个文件，逐个打印文件名和结果。
+
+```bash
+python test.py "第一段.wav" "第二段.mp3" --model base --language zh --read-timeout 3600
+```
+
+长音频的转录时间可能超过示例默认的 600 秒。`--read-timeout 3600` 允许客户端等待响应数据的间隔最长为 3600 秒，连接超时仍为 10 秒。
+收到读取超时不代表服务器停止了转录。示例遇到失败时停止，不会自动重复上传。检查服务端日志后再决定是否重试。
+
+在自己的 Python 代码中可用 `timeout=(连接超时, 读取超时)`。
 
 ```python
-    import requests
-    # 请求地址
-    url = "http://127.0.0.1:9977/api"
-    # 请求参数  file:音视频文件，language：语言代码，model：模型，response_format:text|json|srt
-    # 返回 code==0 成功，其他失败，msg==成功为ok，其他失败原因，data=识别后返回文字
-    files = {"file": open("C:/Users/c1/Videos/2.wav", "rb")}
-    data={"language":"zh","model":"base","response_format":"json"}
-    response = requests.request("POST", url, timeout=600, data=data,files=files)
-    print(response.json())
+import requests
+
+data = {"language": "zh", "model": "base", "response_format": "json"}
+with open("第一段.wav", "rb") as audio:
+    response = requests.post(
+        "http://127.0.0.1:9977/api", data=data, files={"file": audio}, timeout=(10, 3600)
+    )
+response.raise_for_status()
+print(response.json())
 ```
 
 # 兼容 openai 语音转文字接口
