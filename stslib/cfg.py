@@ -35,6 +35,10 @@ def parse_ini(file=os.path.join(ROOT_DIR,'set.ini')):
             line=[ x.strip() for x in line.strip().split('=', maxsplit=1)]
             if len(line)!=2:
                 continue
+            if line[0] == "model_list":
+                # 即使只配置一个模型，模板也应收到列表，并保留路径的大小写。
+                sets[line[0]] = [name.strip() for name in line[1].split(",") if name.strip()]
+                continue
             if line[1]=='false':
                 sets[line[0]] = False
             elif line[1]=='true':

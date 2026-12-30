@@ -16,6 +16,7 @@ from faster_whisper import WhisperModel
 import time
 from werkzeug.utils import secure_filename
 import uuid
+from pathlib import Path
 
 class CustomRequestHandler(WSGIHandler):
     def log_request(self):
@@ -60,7 +61,7 @@ def index():
        language=cfg.LANG,
        version=stslib.version_str,
        root_dir=ROOT_DIR.replace('\\', '/'),
-       model_list=cfg.sets.get('model_list')
+       model_list=sets.get('model_list', [])
     )
 
 
@@ -112,6 +113,43 @@ def _segment_text(text):
     return cfg.cc.convert(text) if cfg.cc is not None else text
 
 
+def _load_model(name, settings):
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("请指定模型名称 / The model field is required")
+    alias = name.replace("distil-whisper-", "distil-", 1) if name.startswith("distil-whisper-") else name
+    root = Path(cfg.MODEL_DIR)
+    folder = None
+    for candidate in (name, alias):
+        # 只有单个目录名才在 models 下查找。保留 Hugging Face 的 owner/repo 形式。
+        if re.fullmatch(r"[\w-][\w.-]*", candidate) and (root / candidate).is_dir():
+            folder = root / candidate
+            break
+
+    if folder is None and settings.get("local_models_only"):
+        from faster_whisper.utils import download_model
+
+        try:
+            folder = Path(download_model(alias, cache_dir=str(root), local_files_only=True))
+        except (OSError, ValueError) as exc:
+            raise ValueError(
+                f"未找到离线模型 / No cached model for {name}. "
+                "请检查 models 目录、模型名称和 local_models_only 设置。"
+            ) from exc
+
+    if folder is not None:
+        # 缺少 tokenizer 时 faster-whisper 可能尝试联网获取分词器。
+        for filename in ("model.bin", "config.json", "tokenizer.json"):
+            path = folder / filename
+            if not path.is_file() or not path.stat().st_size:
+                raise ValueError(f"{name}: {filename} 文件缺失或为空 / missing or empty")
+    return WhisperModel(
+        str(folder) if folder is not None else alias,
+        device=settings.get("devtype"),
+        download_root=str(root),
+    )
+
+
 # 后端线程处理
 def shibie():
     while 1:
@@ -145,16 +183,10 @@ def shibie():
         modelobj=cfg.MODEL_DICT.get(model)
         if not modelobj:
             try:
-                print(f'开始加载模型，若不存在将自动下载')
-                modelobj= WhisperModel(
-                    model  if not model.startswith('distil') else  model.replace('-whisper', ''), 
-                    device=sets.get('devtype'), 
-                    download_root=cfg.ROOT_DIR + "/models"
-                )
+                modelobj = _load_model(model, sets)
                 cfg.MODEL_DICT[model]=modelobj
             except Exception as e:
-                err=f'从 huggingface.co 下载模型 {model} 失败，请检查网络连接' if model.find('/')>0 else ''
-                cfg.progressresult[key]='error:'+err+str(e)
+                cfg.progressresult[key] = "error:" + str(e)
                 continue
         try:
             segments,info = modelobj.transcribe(
@@ -270,12 +302,14 @@ def transcribe_audio():
     file = request.files['file']
     if file.filename == '':
         return jsonify({"error": "未选择文件"}), 400
+    model = request.form.get("model", "").strip()
+    if not model:
+        return jsonify({"error": "请指定模型名称 / The model field is required"}), 400
     if not shutil.which('ffmpeg'):
         return jsonify({"error": "FFmpeg 未安装或未在系统 PATH 中"}), 500
     if not shutil.which('ffprobe'):
         return jsonify({"error": "ffprobe 未安装或未在系统 PATH 中"}), 500
     # 用 model 参数传递特殊要求，例如 ----*---- 分隔字符串和json
-    model = request.form.get('model', '')
     # prompt 用于获取语言
     prompt = request.form.get('prompt', '')
     language = request.form.get('language', '')
@@ -323,7 +357,9 @@ def api():
     try:
         # 获取上传的文件
         audio_file = request.files['file']
-        model_name = request.form.get("model")
+        model_name = request.form.get("model", "").strip()
+        if not model_name:
+            return jsonify({"code": 1, "msg": "请指定模型名称 / The model field is required"})
         language = request.form.get("language")
         response_format = request.form.get("response_format",'srt')
 
@@ -364,13 +400,7 @@ def api():
 def _api_process(model_name,wav_file,language=None,response_format="text",prompt=None):
     try:
         sets=cfg.parse_ini()
-        if model_name.startswith('distil-'):
-            model_name = model_name.replace('-whisper', '')
-        model = WhisperModel(
-            model_name, 
-            device=sets.get('devtype'), 
-            download_root=cfg.ROOT_DIR + "/models"
-        )
+        model = _load_model(model_name, sets)
     except Exception as e:
         raise
         
@@ -417,7 +447,8 @@ def checkupdate():
 if __name__ == '__main__':
     http_server = None
     try:
-        threading.Thread(target=tool.checkupdate).start()
+        if not cfg.sets.get("local_models_only"):
+            threading.Thread(target=tool.checkupdate).start()
         threading.Thread(target=shibie).start()
         try:
             if cfg.devtype=='cpu':
