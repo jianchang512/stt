@@ -56,6 +56,7 @@ def index():
     return render_template("index.html",
        devtype=sets.get('devtype'),
        lang_code=cfg.lang_code,
+       default_language=sets.get('default_language', 'zh'),
        language=cfg.LANG,
        version=stslib.version_str,
        root_dir=ROOT_DIR.replace('\\', '/'),
