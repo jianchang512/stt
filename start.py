@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+from tempfile import TemporaryDirectory
 import logging,shutil
 import re
 import threading
@@ -263,8 +265,22 @@ transcription = client.audio.transcriptions.create(
 print(transcription.text)
 
 """
+
+
+def _api_directory():
+    # 只清理当前请求独占的目录，不接受客户端指定要删除的文件。
+    if request.form.get("cleanup", "").strip().lower() in ("true", "1"):
+        return TemporaryDirectory(prefix="stt-")
+    return nullcontext(cfg.TMP_DIR)
+
+
 @app.route('/v1/audio/transcriptions', methods=['POST'])
 def transcribe_audio():
+    with _api_directory() as directory:
+        return _transcribe_audio(directory)
+
+
+def _transcribe_audio(directory):
     if 'file' not in request.files:
         return jsonify({"error": "请求中未找到文件部分"}), 400
     file = request.files['file']
@@ -283,8 +299,8 @@ def transcribe_audio():
 
     original_filename = secure_filename(file.filename)
     wav_name = str(uuid.uuid4())+f"_{original_filename}"
-    temp_original_path = os.path.join(cfg.TMP_DIR,  wav_name)
-    wav_file = os.path.join(cfg.TMP_DIR,  wav_name+"-target.wav")
+    temp_original_path = os.path.join(directory, wav_name)
+    wav_file = os.path.join(directory, wav_name+"-target.wav")
     file.save(temp_original_path)
     
     params = [
@@ -320,6 +336,11 @@ def transcribe_audio():
 # 原api接口，保留兼容
 @app.route('/api',methods=['GET','POST'])
 def api():
+    with _api_directory() as directory:
+        return _legacy_api(directory)
+
+
+def _legacy_api(directory):
     try:
         # 获取上传的文件
         audio_file = request.files['file']
@@ -328,10 +349,10 @@ def api():
         response_format = request.form.get("response_format",'srt')
 
         basename = os.path.basename(audio_file.filename)
-        video_file = os.path.join(cfg.TMP_DIR, basename)        
+        video_file = os.path.join(directory, basename)
         audio_file.save(video_file)
         
-        wav_file = os.path.join(cfg.TMP_DIR, f'{basename}-{time.time()}.wav')
+        wav_file = os.path.join(directory, f'{basename}-{time.time()}.wav')
         params = [
             "-i",
             video_file,
