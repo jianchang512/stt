@@ -12,6 +12,7 @@ warnings.filterwarnings('ignore')
 import stslib
 from stslib import cfg, tool
 from stslib.cfg import ROOT_DIR
+from stslib.subtitles import SubtitleLimits
 from faster_whisper import WhisperModel
 import time
 from werkzeug.utils import secure_filename
@@ -157,6 +158,7 @@ def shibie():
                 cfg.progressresult[key]='error:'+err+str(e)
                 continue
         try:
+            limits = SubtitleLimits.from_settings(sets, data_type)
             segments,info = modelobj.transcribe(
                 wav_file,  
                 beam_size=sets.get('beam_size'),
@@ -164,12 +166,13 @@ def shibie():
                 condition_on_previous_text=sets.get('condition_on_previous_text'),
                 vad_filter=sets.get('vad'),  
                 language=language if language and language !='auto' else None, 
-                initial_prompt=prompt
+                initial_prompt=prompt,
+                **limits.options()
             )
             total_duration = round(info.duration, 2)  # Same precision as the Whisper timestamps.
 
             raw_subtitles = []
-            for segment in segments:
+            for segment in limits.cues(segments):
                 # 前端在 100% 时停止轮询，写入完整结果前不能提前报完成。
                 if total_duration > 0:
                     cfg.progressbar[key] = min(0.99, round(segment.end / total_duration, 2))
@@ -374,6 +377,7 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
     except Exception as e:
         raise
         
+    limits = SubtitleLimits.from_settings(sets, response_format)
     segments,info = model.transcribe(
         wav_file, 
         beam_size=sets.get('beam_size'),
@@ -382,10 +386,11 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
         condition_on_previous_text=sets.get('condition_on_previous_text'),
         vad_filter=sets.get('vad'),    
         language=language if language and language !='auto' else None,
-        initial_prompt=sets.get('initial_prompt_zh') if not prompt else prompt
+        initial_prompt=sets.get('initial_prompt_zh') if not prompt else prompt,
+        **limits.options()
     )
     raw_subtitles = []
-    for  segment in segments:
+    for segment in limits.cues(segments):
         start = int(segment.start * 1000)
         end = int(segment.end * 1000)
         startTime = tool.ms_to_time_string(ms=start)
