@@ -79,6 +79,14 @@ docker run --rm --name stt-local --cpus=2 -p 127.0.0.1:9977:9977 -v stt-models:/
 
 6. [下载模型压缩包](https://github.com/jianchang512/stt/releases/tag/0.0)，根据需要下载模型，下载后将压缩包里的文件夹放到项目根目录的 models 文件夹内
 
+   **离线模型**。例如要使用 `tiny.en`，将完整的 faster-whisper（CTranslate2）模型文件夹放到 `models/tiny.en/`。`model.bin`、`config.json`、`tokenizer.json` 直接位于此目录内，同时保留原模型的词表和其他文件。不要只复制指向其他缓存文件的链接，也不要给其他格式的权重改名。可以先检查这三个文件是否存在且大小非零，这项检查不能发现所有损坏情况。
+
+   网页和两个转录接口会优先查找同名目录。API 传 `model=tiny.en`，网页在 `set.ini` 的 `model_list` 中列出要使用的名字，单个名字也可以。已有的 Hugging Face 缓存保持原有层次，包括 `refs`、`snapshots` 和 `blobs`。没有同名目录时，先检查已有的缓存快照。
+
+   **自动下载**。需要下载内置的公开模型时，先用短超时检查 `https://huggingface.co`。无法连接时本次下载使用 `https://hf-mirror.com`，不会向镜像发送 Hugging Face 令牌。镜像由第三方运营。若只想使用指定站点，请在启动前设置 `HF_ENDPOINT`，例如 `https://huggingface.co`。自定义 `owner/repo` 不自动切换镜像。也可以从上面的 GitHub Releases 手动下载。
+
+   若电脑不能联网，先准备好模型，将 `local_models_only=true` 写入 `set.ini` 后重启。此时只读取本地目录或已缓存的快照，并跳过启动时的更新检查。找不到模型时请检查名称和目录层次。
+
 7. 执行  `python  start.py `，等待自动打开本地浏览器窗口。
 
    如果只需要启动服务，在 `set.ini` 中设置 `open_browser=false` 后重启。仍可手动访问 `web_address` 配置的地址。默认值为 `true`。

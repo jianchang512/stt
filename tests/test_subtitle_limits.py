@@ -19,7 +19,7 @@ class SubtitleTests(unittest.TestCase):
         with patch.multiple(start.cfg, TASK_QUEUE=[task], MODEL_DICT={"tiny": model},
                             progressbar={}, progressresult={}, cc=None), \
                 patch.object(start.cfg, "parse_ini", return_value=settings), \
-                patch.object(start, "WhisperModel", return_value=model), \
+                patch.object(start, "_load_model", return_value=model), \
                 patch.object(start, "time") as clock:
             clock.sleep.side_effect = StopIteration
             with self.assertRaises(StopIteration):

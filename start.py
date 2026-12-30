@@ -13,6 +13,7 @@ import warnings
 warnings.filterwarnings('ignore')
 import stslib
 from stslib import cfg, tool
+from stslib.models import resolve_model
 from stslib.cfg import ROOT_DIR
 from stslib.subtitles import SubtitleLimits
 from faster_whisper import WhisperModel
@@ -63,7 +64,7 @@ def index():
        language=cfg.LANG,
        version=stslib.version_str,
        root_dir=ROOT_DIR.replace('\\', '/'),
-       model_list=cfg.sets.get('model_list')
+       model_list=sets.get('model_list', [])
     )
 
 
@@ -111,6 +112,14 @@ def _segment_text(text):
     return cfg.cc.convert(text) if cfg.cc is not None else text
 
 
+def _load_model(name, settings):
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("请指定模型名称 / The model field is required")
+    path = resolve_model(name, cfg.MODEL_DIR, settings.get("local_models_only", False))
+    return WhisperModel(path, device=settings.get("devtype"), download_root=str(cfg.MODEL_DIR))
+
+
 # 后端线程处理
 def shibie():
     while 1:
@@ -146,16 +155,10 @@ def shibie():
         modelobj=cfg.MODEL_DICT.get(model)
         if not modelobj:
             try:
-                print(f'开始加载模型，若不存在将自动下载')
-                modelobj= WhisperModel(
-                    model  if not model.startswith('distil') else  model.replace('-whisper', ''), 
-                    device=sets.get('devtype'), 
-                    download_root=cfg.ROOT_DIR + "/models"
-                )
+                modelobj = _load_model(model, sets)
                 cfg.MODEL_DICT[model]=modelobj
             except Exception as e:
-                err=f'从 huggingface.co 下载模型 {model} 失败，请检查网络连接' if model.find('/')>0 else ''
-                cfg.progressresult[key]='error:'+err+str(e)
+                cfg.progressresult[key] = "error:" + str(e)
                 continue
         try:
             limits = SubtitleLimits.from_settings(sets, data_type)
@@ -288,12 +291,14 @@ def _transcribe_audio(directory):
     file = request.files['file']
     if file.filename == '':
         return jsonify({"error": "未选择文件"}), 400
+    model = request.form.get("model", "").strip()
+    if not model:
+        return jsonify({"error": "请指定模型名称 / The model field is required"}), 400
     if not shutil.which('ffmpeg'):
         return jsonify({"error": "FFmpeg 未安装或未在系统 PATH 中"}), 500
     if not shutil.which('ffprobe'):
         return jsonify({"error": "ffprobe 未安装或未在系统 PATH 中"}), 500
     # 用 model 参数传递特殊要求，例如 ----*---- 分隔字符串和json
-    model = request.form.get('model', '')
     # prompt 用于获取语言
     prompt = request.form.get('prompt', '')
     language = request.form.get('language', '')
@@ -346,7 +351,9 @@ def _legacy_api(directory):
     try:
         # 获取上传的文件
         audio_file = request.files['file']
-        model_name = request.form.get("model")
+        model_name = request.form.get("model", "").strip()
+        if not model_name:
+            return jsonify({"code": 1, "msg": "请指定模型名称 / The model field is required"})
         language = request.form.get("language")
         response_format = request.form.get("response_format",'srt')
 
@@ -387,13 +394,7 @@ def _legacy_api(directory):
 def _api_process(model_name,wav_file,language=None,response_format="text",prompt=None):
     try:
         sets=cfg.parse_ini()
-        if model_name.startswith('distil-'):
-            model_name = model_name.replace('-whisper', '')
-        model = WhisperModel(
-            model_name, 
-            device=sets.get('devtype'), 
-            download_root=cfg.ROOT_DIR + "/models"
-        )
+        model = _load_model(model_name, sets)
     except Exception as e:
         raise
         
@@ -443,7 +444,8 @@ def checkupdate():
 if __name__ == '__main__':
     http_server = None
     try:
-        threading.Thread(target=tool.checkupdate).start()
+        if not cfg.sets.get("local_models_only"):
+            threading.Thread(target=tool.checkupdate).start()
         threading.Thread(target=shibie).start()
         try:
             if cfg.devtype=='cpu':
