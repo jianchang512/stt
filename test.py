@@ -1,20 +1,41 @@
-# api 请求示例
-import os
+"""本机 /api 示例。逐个上传文件，等待每次转录完成再发送下一个。"""
+import argparse
+import math
+from pathlib import Path
+
 import requests
 
-# 请求地址
-url = "http://127.0.0.1:9977/api"
-# 请求参数  file:音视频文件，language：语言代码，model：模型，response_format:text|json|srt
-# 返回 code==0 成功，其他失败，msg==成功为ok，其他失败原因，data=识别后返回文字
-files = {"file": open("C:\\Users\\c1\\Videos\\2.wav", "rb")}
-data={"language":"zh","model":"base","response_format":"json"}
-response = requests.request("POST", url, timeout=600, data=data,files=files)
-print(response.json())
-'''
-response
-{'code': 0, 'data': [{'end_time': '00:00:16,000', 'line': 1, 'start_time': '00:00:00,000', 'text': '在后面的做,本期我们介绍电磁罚的公园里'}, {'end_
-time': '00:00:19,000', 'line': 2, 'start_time': '00:00:16,000', 'text': '首先我们拿到的是一款电磁罚'}, {'end_time': '00:00:25,000', 'line': 3, 'sta
-rt_time': '00:00:19,000', 'text': '这上面有三个孔,这里有两个孔'}, {'end_time': '00:00:32,000', 'line': 4, 'start_time': '00:00:25,000', 'text': '这
-里有土,带看一下,A、B,下面是RPS带看下'}], 'msg': 'ok'}
-'''
 
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", type=Path, nargs="+", help="一个或多个音频或视频文件")
+    parser.add_argument("--model", default="base")
+    parser.add_argument("--language", default="zh")
+    parser.add_argument("--read-timeout", type=float, default=600, help="等待读取响应的秒数，默认 600")
+    args = parser.parse_args(argv)
+    if not math.isfinite(args.read_timeout) or args.read_timeout <= 0:
+        parser.error("--read-timeout 必须是正数")
+
+    data = {"language": args.language, "model": args.model, "response_format": "json"}
+    for path in args.files:
+        try:
+            with path.open("rb") as audio:
+                response = requests.post(
+                    "http://127.0.0.1:9977/api", data=data, files={"file": audio},
+                    timeout=(10, args.read_timeout),
+                )
+            response.raise_for_status()
+            result = response.json()
+        except requests.ReadTimeout:
+            parser.exit(1, f"{path} 等待响应超时，服务端可能仍在识别。请先检查服务端，再按需增大 --read-timeout。\n")
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"{path} 请求失败：{error}\n")
+        if not isinstance(result, dict) or "code" not in result or (result["code"] == 0 and "data" not in result):
+            parser.exit(1, f"{path} 服务端响应格式不符合 /api 约定。\n")
+        if result["code"] != 0:
+            parser.exit(1, f"{path} 识别失败：{result.get('msg')}\n")
+        print(path, result["data"], flush=True)
+
+
+if __name__ == "__main__":
+    main()
