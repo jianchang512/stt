@@ -96,6 +96,8 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
     > 越南语：vi
     > 阿拉伯语：ar
     > 土耳其语：tr
+    > 罗马尼亚语：ro
+    > 粤语：yue（需使用支持粤语的多语言模型，如 large-v3）
     >
 
     model: 模型名称，可选如下

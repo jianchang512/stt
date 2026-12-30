@@ -105,6 +105,8 @@ Request parameters:
     > Vietnamese: vi
     > Arabic: ar
     > Turkish: tr
+    > Romanian: ro
+    > Cantonese: yue (requires a multilingual model with Cantonese support, such as large-v3)
     >
 
     model: Model name, optional below

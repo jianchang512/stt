@@ -102,6 +102,8 @@ language_code_list={
         "阿拉伯语": ['ar'],
         "土耳其语": ['tr'],
         "匈牙利": ['hu'],
+        "罗马尼亚语": ['ro'],
+        "粤语": ['yue'],
         "自动检测":['auto']
     },
     "en":{
@@ -120,6 +122,8 @@ language_code_list={
         "Arabic": ['ar'],
         "Turkish": ['tr'],
         "Hungarian": ['hu'],
+        "Romanian": ['ro'],
+        "Cantonese": ['yue'],
         "Automatic Detection":['auto']
     }
 }
