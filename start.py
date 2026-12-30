@@ -147,7 +147,7 @@ def shibie():
             except Exception as e:
                 err=f'从 huggingface.co 下载模型 {model} 失败，请检查网络连接' if model.find('/')>0 else ''
                 cfg.progressresult[key]='error:'+err+str(e)
-                return
+                continue
         try:
             segments,info = modelobj.transcribe(
                 wav_file,  
