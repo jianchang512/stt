@@ -434,6 +434,19 @@
 
         var upload = layui.upload;
         let form = layui.form;
+        const settingsKey = "stt.recognitionPreferences";
+        try {
+          const last = JSON.parse(localStorage.getItem(settingsKey) || "{}");
+          ["model", "switch"].forEach(function (name) {
+            const field = document.querySelector('select[name="' + name + '"]');
+            if (field && Array.from(field.options).some(option => option.value === last[name])) {
+              field.value = last[name];
+            }
+          });
+          form.render("select");
+        } catch (error) {
+          // Storage may be unavailable or contain invalid preferences.
+        }
         // 渲染
         let layindex1 = null;
         upload.render({
@@ -568,6 +581,14 @@
 		  
 		  
 		  
+          try {
+            localStorage.setItem(settingsKey, JSON.stringify({
+              model: field.model,
+              switch: field.switch
+            }));
+          } catch (error) {
+            // Recognition also works when the browser disables storage.
+          }
           // 开始识别
           process_loading().start();
           // 按钮禁用
