@@ -65,9 +65,9 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
 2. Create a virtual environment `python -m venv venv`
 
-3. Activate the environment, the command under win is `%cd%/venv/scripts/activate`, the  linux and Mac  go to google and search. if want to use cuda,and exec `pip uninstall -y torch` ,`pip install torch  --index-url https://download.pytorch.org/whl/cu121`
+3. Activate the virtual environment with `venv\Scripts\activate` on Windows or `source venv/bin/activate` on Linux and macOS.
 
-4. Install dependencies: `pip install -r requirements.txt`, if you report a version conflict error, please run `pip install -r requirements.txt --no-deps`
+4. Run `python -m pip install -r requirements.txt` and `python -m pip check`. Use `python -c "import faster_whisper, onnxruntime"` to check the transcription and VAD dependencies. CPU transcription does not require PyTorch.
 
 5. Decompress ffmpeg.7z under Windows, and put the `ffmpeg.exe` and `ffprobe.exe` in it in the project directory, linux and mac to download the corresponding version ffmpeg from the [ffmpeg official website](https://ffmpeg.org/download.html), unzip the `ffmpeg` and `ffprobe` binary programs and put them at the root of the project
 
@@ -150,7 +150,7 @@ If your computer has Nvidia graphics card, first upgrade the graphics card drive
    Then continue typing `nvidia-smi`, confirm there is output info and you can see the cuda version number, similar to the graphic shown
    ![Image](https://github.com/jianchang512/pyvideotrans/assets/3378335/71f1d7d3-07f9-4579-b310-39284734006b)
 
-    Then execute `python testcuda.py`, if it prompts success, it means the installation is correct, otherwise please carefully check and reinstall
+    The optional `python testcuda.py` diagnostic only checks the CUDA environment of a separate [PyTorch installation](https://pytorch.org/get-started/locally/). Check the [faster-whisper requirements](https://github.com/SYSTRAN/faster-whisper#requirements) for the CTranslate2 runtime.
     By default, CPU operation is used. If you are sure to use a NVIDIA graphics card and have configured the CUDA environment, please modify the devtype=CPU in set.ini to devtype=CUDA and restart to use CUDA acceleration
 
 # Notices

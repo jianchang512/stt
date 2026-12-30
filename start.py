@@ -2,7 +2,6 @@ import logging,shutil
 import re
 import threading
 import sys
-import torch
 from flask import Flask, request, render_template, jsonify, send_from_directory,Response
 import os
 from gevent.pywsgi import WSGIServer, WSGIHandler, LoggingLogAdapter
@@ -120,9 +119,11 @@ def shibie():
             for model_key in cfg.MODEL_DICT:
                 try:
                     cfg.MODEL_DICT[model_key]=None
-                    import torch
-                    if torch.cuda.is_available():
-                        torch.cuda.empty_cache()
+                    # CPU 识别由 faster-whisper 完成，不需要加载可选的 PyTorch。
+                    if cfg.devtype == "cuda":
+                        import torch
+                        if torch.cuda.is_available():
+                            torch.cuda.empty_cache()
                 except:
                     pass
             time.sleep(2)
