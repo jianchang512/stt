@@ -9,8 +9,9 @@ except ModuleNotFoundError as exc:
 if torch.cuda.is_available():
     
     if cudnn.is_available() and cudnn.is_acceptable(torch.tensor(1.).cuda()):
-        print('cuda和cudnn 可用')
-        print('如果实际使用仍提示 cuda 相关错误，请尝试升级显卡驱动\n将 set.init 中 devtype=cpu改为devtype=cuda')
+        print('PyTorch 可以使用 CUDA 和 cuDNN。')
+        print('STT 默认使用 CPU。如需启用 CUDA，请将 set.ini 中的 devtype=cpu 改为 devtype=cuda，保存后重启 STT。')
+        print('如果实际使用时仍提示 CUDA 相关错误，请尝试升级显卡驱动。')
     else:
         print('cuda可用但cudnn不可用，cuda11.x请安装cudnn8,cuda12.x请安装cudnn9')
         

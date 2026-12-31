@@ -45,7 +45,7 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
 4. 点击页面中的上传区域，在弹窗中找到想识别的音频或视频文件，或直接拖拽音频视频文件到上传区域，然后选择发生语言、文本输出格式、所用模型，点击“立即开始识别”，稍等片刻，底部文本框中会以所选格式显示识别结果
 
-5. 如果机器拥有英伟达GPU，并正确配置了CUDA环境，将自动使用CUDA加速
+5. 默认使用 CPU。如果已为 NVIDIA 显卡配置好 CUDA，请打开解压目录中的 `set.ini`（如 `E:/stt/set.ini`），将 `devtype=cpu` 改为 `devtype=cuda`，保存后重启 `start.exe`。
 
 
 # Docker 部署（CPU）

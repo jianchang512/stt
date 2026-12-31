@@ -52,7 +52,7 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
 4. Click on the upload area on the page, find the audio or video file you want to recognize in the pop-up window, or directly drag the audio and video file to the upload area, then select the spoken language, text output format, and model used, click "Start Recognition Immediately", wait for a while, the text boxes at the bottom will display the recognition results in the selected format
 
-5. If the computer has an Nvidia GPU and the CUDA environment is correctly configured, CUDA acceleration will be used automatically
+5. STT uses the CPU by default. If you have configured CUDA for your NVIDIA GPU, open `set.ini` in the extracted folder (e.g. `E:/stt/set.ini`), change `devtype=cpu` to `devtype=cuda`, save the file and restart `start.exe`.
 
 
 # Source Code Deployment (Linux / Mac / Window)

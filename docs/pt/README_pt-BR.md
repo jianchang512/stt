@@ -23,7 +23,7 @@ Transcreva localmente seus áudios e vídeos com esta ferramenta offline. Basead
 
 * **Totalmente offline:** Implante em redes internas.
 * **Modelos flexíveis:** O fast-whisper oferece versões base/small/medium/large-v3. A qualidade aumenta do base para large-v3, mas exige mais recursos. Baixe e descompacte outros modelos na pasta `models`.
-* **Aceleração CUDA:** Se tiver uma GPU Nvidia e o ambiente CUDA configurado, use a aceleração CUDA automaticamente.
+* **Aceleração CUDA:** Se você já configurou o CUDA para sua GPU NVIDIA, pode ativar a aceleração em `set.ini`.
 
 ## 📢 **Patrocinador**
 
@@ -67,7 +67,7 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
     * Escolha o idioma da fala, o formato de saída do texto e o modelo.
     * Clique em "Iniciar Reconhecimento".
     * O resultado será exibido na caixa de texto inferior no formato escolhido.
-5. **Aceleração CUDA (opcional):** Se o seu computador possui uma GPU Nvidia e o ambiente CUDA está configurado corretamente, a aceleração CUDA será utilizada automaticamente.
+5. **Aceleração CUDA (opcional):** Por padrão, o STT usa a CPU. Se você já configurou o CUDA para sua GPU NVIDIA, abra o arquivo `set.ini` na pasta onde extraiu o programa (por exemplo, `E:/stt/set.ini`), altere `devtype=cpu` para `devtype=cuda`, salve o arquivo e reinicie o `start.exe`.
 
 ## Implantação do Código Fonte (Linux, Mac e Windows)
 
