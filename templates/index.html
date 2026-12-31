@@ -190,8 +190,10 @@
             ></label>
             <div class="">
               <select name="model">
+                {% set english_distil = ['distil-whisper-large-v2', 'distil-whisper-large-v3', 'distil-large-v2', 'distil-large-v3'] %}
+                {% set english_hint = '（原版仅支持英语）' if language == 'zh' else ' (English-only release)' %}
                 {% for name in model_list %}
-                <option value="{{name}}">{{name}}</option>
+                <option value="{{name}}">{{name}}{% if name in english_distil %}{{ english_hint }}{% endif %}</option>
 				{% endfor %}			
 				
               </select>
