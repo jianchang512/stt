@@ -22,6 +22,8 @@
 
 fast-whisper 开源模型有 tiny/base/small/medium/large-v3, 内置 tiny 模型，tiny->large-v3识别效果越来越好，但所需计算机资源也更多，根据需要可自行下载后解压到 models 目录下即可。
 
+识别中文请选多语言模型，例如 `small` 或 `large-v3`，并把发音语言设为中文。默认列表里的 [`distil-whisper-large-v2`](https://huggingface.co/distil-whisper/distil-large-v2) 和 [`distil-whisper-large-v3`](https://huggingface.co/distil-whisper/distil-large-v3) 虽然没有 `.en` 后缀，官方模型也只支持英语。
+
 
 
 # 视频演示
