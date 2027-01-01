@@ -96,6 +96,12 @@ docker run --rm --name stt-local --cpus=2 -p 127.0.0.1:9977:9977 -v stt-models:/
    如果只需要启动服务，在 `set.ini` 中设置 `open_browser=false` 后重启。仍可手动访问 `web_address` 配置的地址。默认值为 `true`。
 
 
+## 纯文字行末标点
+
+在 `set.ini` 中设置 `text_line_punctuation=。` 后重启。网页和两个 API 选择纯文字（`text`）时，如果一行以汉字、字母或数字结尾，就补上指定的标点。例如「明天出发」会变成「明天出发。」，「几点出发？」保持原样。
+
+可选 `。`、`.`、`，` 或 `,`，留空时保留模型原文。此选项按识别片段逐行处理，不判断语义或补充句中标点，不影响 SRT 和 JSON。
+
 ## 可选的字幕切分
 
 网页和两个 API 的 SRT、JSON 输出共用 `set.ini` 设置。例如把以下几项设好并重启，再选择 SRT 输出：
