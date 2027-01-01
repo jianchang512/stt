@@ -198,8 +198,8 @@ def shibie():
                 # 前端在 100% 时停止轮询，写入完整结果前不能提前报完成。
                 if total_duration > 0:
                     cfg.progressbar[key] = min(0.99, round(segment.end / total_duration, 2))
-                start = int(segment.start * 1000)
-                end = int(segment.end * 1000)
+                start = segment.start * 1000
+                end = segment.end * 1000
                 startTime = tool.ms_to_time_string(ms=start)
                 endTime = tool.ms_to_time_string(ms=end)
                 text = _segment_text(segment.text)
@@ -458,8 +458,8 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
     )
     raw_subtitles = []
     for segment in limits.cues(segments):
-        start = int(segment.start * 1000)
-        end = int(segment.end * 1000)
+        start = segment.start * 1000
+        end = segment.end * 1000
         startTime = tool.ms_to_time_string(ms=start)
         endTime = tool.ms_to_time_string(ms=end)
         text = _segment_text(segment.text)

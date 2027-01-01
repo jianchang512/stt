@@ -3,7 +3,6 @@ from pathlib import Path
 import subprocess
 import sys
 import webbrowser
-from datetime import timedelta
 
 import requests
 import stslib
@@ -86,14 +85,11 @@ def openweb(web_address):
         pass
 
 def ms_to_time_string(*, ms=0, seconds=None):
-    # 计算小时、分钟、秒和毫秒
-    if seconds is None:
-        td = timedelta(milliseconds=ms)
-    else:
-        td = timedelta(seconds=seconds)
-    hours, remainder = divmod(td.seconds, 3600)
+    # 字幕使用累计时长。先取最接近的毫秒，避免截断浮点误差或在 24 小时处回绕。
+    total_ms = round(seconds * 1000) if seconds is not None else round(ms)
+    elapsed_seconds, milliseconds = divmod(total_ms, 1000)
+    hours, remainder = divmod(elapsed_seconds, 3600)
     minutes, seconds = divmod(remainder, 60)
-    milliseconds = td.microseconds // 1000
 
     # 格式化为字符串
     time_string = f"{hours:02d}:{minutes:02d}:{seconds:02d},{milliseconds:03d}"

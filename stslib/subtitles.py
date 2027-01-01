@@ -4,6 +4,11 @@ from math import isfinite
 from typing import NamedTuple
 
 
+def _duration_ms(start, end):
+    # Compare the same millisecond boundaries that will appear in SRT and JSON.
+    return round(end * 1000) - round(start * 1000)
+
+
 class Cue(NamedTuple):
     start: float
     end: float
@@ -46,8 +51,8 @@ class SubtitleLimits:
             for word in words:
                 candidate = text + word.word
                 over = ((self.chars and len(candidate.strip()) > self.chars)
-                        or (self.seconds and word.end - first > self.seconds)
-                        or (self.gap_ms and round((word.start - end) * 1000) >= self.gap_ms))
+                        or (self.seconds and _duration_ms(first, word.end) > self.seconds * 1000)
+                        or (self.gap_ms and _duration_ms(end, word.start) >= self.gap_ms))
                 # Keep punctuation and zero-duration tokens with a voiced neighbour.
                 if (over and end > first and word.end > word.start
                         and any(c.isalnum() for c in text)

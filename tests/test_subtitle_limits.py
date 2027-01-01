@@ -29,6 +29,46 @@ class SubtitleTests(unittest.TestCase):
             self.assertEqual(start.cfg.progressbar["test"], 1)
             return result, [call.kwargs.get("word_timestamps") for call in model.transcribe.call_args_list]
 
+    def test_milliseconds_are_rounded_once_in_both_formats(self):
+        sample = segment(("one", 2.01, 2.03), (" two", 2.03, 4.02))
+        rows, _ = self.both(sample, {"max_subtitle_chars": 3})
+        self.assertEqual(
+            [(row["start_time"], row["end_time"]) for row in rows],
+            [("00:00:02,010", "00:00:02,030"), ("00:00:02,030", "00:00:04,020")],
+        )
+        srt, _ = self.both(sample, {"max_subtitle_chars": 3}, "srt")
+        self.assertIn("00:00:02,010 --> 00:00:02,030", srt)
+        self.assertIn("00:00:02,030 --> 00:00:04,020", srt)
+
+    def test_exact_duration_limit_does_not_split_early(self):
+        # The float difference 2.14 - 1.14 is slightly larger than one.
+        sample = segment(("one", 1.14, 1.6), (" two", 1.6, 2.14), (" three", 2.14, 2.141))
+        rows, _ = self.both(sample, {"max_subtitle_seconds": 1})
+        self.assertEqual([row["text"] for row in rows], ["one two", "three"])
+        self.assertEqual(rows[0]["end_time"], "00:00:02,140")
+
+        # The displayed times are 0.001 and 1.001, exactly one second apart.
+        sample = segment(("one", 0.0006, 0.5), (" two", 0.5, 1.0014))
+        rows, _ = self.both(sample, {"max_subtitle_seconds": 1})
+        self.assertEqual([row["text"] for row in rows], ["one two"])
+        self.assertEqual(rows[0]["start_time"], "00:00:00,001")
+        self.assertEqual(rows[0]["end_time"], "00:00:01,001")
+
+    def test_pause_uses_displayed_milliseconds(self):
+        # The gap from 0.500 to 1.300 reaches the threshold after formatting.
+        sample = segment(("one", 0, 0.5004), (" two", 1.2996, 2))
+        rows, _ = self.both(sample, {"subtitle_gap_ms": 800})
+        self.assertEqual([row["text"] for row in rows], ["one", "two"])
+        self.assertEqual(rows[0]["end_time"], "00:00:00,500")
+        self.assertEqual(rows[1]["start_time"], "00:00:01,300")
+
+    def test_elapsed_hours_do_not_wrap_at_midnight(self):
+        sample = SimpleNamespace(text="long", start=86399.999, end=86400.001)
+        srt, _ = self.both(sample, {}, "srt")
+        self.assertEqual(srt, "1\n23:59:59,999 --> 24:00:00,001\nlong\n")
+        self.assertEqual(start.tool.ms_to_time_string(ms=360000001), "100:00:00,001")
+        self.assertEqual(start.tool.ms_to_time_string(seconds=86400), "24:00:00,000")
+
     def test_limits_use_actual_word_boundaries(self):
         sample = segment(("今天", 1, 2), ("很好", 2, 3), ("。", 3, 3), ("再见", 8, 9))
         result, enabled = self.both(sample, {"max_subtitle_chars": 4})
