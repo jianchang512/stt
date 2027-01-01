@@ -197,6 +197,48 @@ response.raise_for_status()
 print(response.json())
 ```
 
+### 在浏览器里用 JavaScript 调用 /api
+
+启动服务后，把下面的代码保存为项目内的 `static/example.html`，从 `http://127.0.0.1:9977/static/example.html` 打开。若改过服务地址，请换成自己的地址。先准备好 `base` 模型，或改用已安装的模型。
+
+```html
+<meta charset="utf-8">
+<input type="file" id="audio" accept="audio/*,video/*">
+<pre id="result"></pre>
+<script>
+const input = document.querySelector("#audio");
+const result = document.querySelector("#result");
+input.onchange = async () => {
+  const file = input.files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append("file", file);
+  form.append("model", "base");
+  form.append("language", "zh");
+  form.append("response_format", "text");
+  form.append("cleanup", "true");
+  input.disabled = true;
+  result.textContent = "正在识别…";
+  try {
+    const response = await fetch("/api", { method: "POST", body: form });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const reply = await response.json();
+    if (reply.code !== 0) throw new Error(reply.msg);
+    result.textContent = reply.data || "未识别到文字";
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    input.value = "";
+    input.disabled = false;
+  }
+};
+</script>
+```
+
+让浏览器为 `FormData` 生成带分隔符的 `Content-Type`。即使选择纯文字，`/api` 仍返回 JSON，文字在 `data` 里。看到临时文件只说明上传已开始，转码和识别结束后才会返回结果。
+
+示例使用同源相对地址。直接双击 HTML 文件或从其他端口打开页面时，请检查浏览器开发者工具中的请求地址和跨域错误。`no-cors` 模式下脚本无法读取响应正文。
+
 # 兼容 openai 语音转文字接口
 
 示例代码
