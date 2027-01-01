@@ -8,6 +8,7 @@ import sys
 from flask import Flask, request, render_template, jsonify, send_from_directory,Response
 import os
 from gevent.pywsgi import WSGIServer, WSGIHandler, LoggingLogAdapter
+from gevent.threadpool import ThreadPool
 from logging.handlers import RotatingFileHandler
 import warnings
 warnings.filterwarnings('ignore')
@@ -299,6 +300,16 @@ print(transcription.text)
 """
 
 
+api_pool = None
+
+
+def _run_api_step(func, *args, **kwargs):
+    if api_pool is None:
+        return func(*args, **kwargs)
+    # 只传普通参数。Flask 请求、响应和临时目录仍由原请求协程管理。
+    return api_pool.apply(func, args, kwargs)
+
+
 def _api_directory():
     # 只清理当前请求独占的目录，不接受客户端指定要删除的文件。
     if request.form.get("cleanup", "").strip().lower() in ("true", "1"):
@@ -349,7 +360,7 @@ def _transcribe_audio(directory):
         
     try:
         print(params)
-        rs = tool.runffmpeg(params)
+        rs = _run_api_step(tool.runffmpeg, params)
         if rs != 'ok':
             return jsonify({"error": rs}),500
     except Exception as e:
@@ -357,7 +368,10 @@ def _transcribe_audio(directory):
         return jsonify({"error": str(e)}),500
 
     try:
-        res=_api_process(model_name=model,wav_file=wav_file,language=language,response_format=response_format,prompt=prompt)
+        res = _run_api_step(
+            _api_process, model_name=model, wav_file=wav_file, language=language,
+            response_format=response_format, prompt=prompt,
+        )
         if response_format=='srt':
             return Response(res,mimetype='text/plain')
         
@@ -385,6 +399,9 @@ def _legacy_api(directory):
         response_format = request.form.get("response_format",'srt')
 
         basename = os.path.basename(audio_file.filename)
+        if api_pool is not None:
+            # 并发转码时，另一个同名上传不能覆盖正在读取的文件。
+            basename = uuid.uuid4().hex + os.path.splitext(basename)[1]
         video_file = os.path.join(directory, basename)
         audio_file.save(video_file)
         
@@ -401,15 +418,15 @@ def _legacy_api(directory):
         
         try:
             print(params)
-            rs = tool.runffmpeg(params)
+            rs = _run_api_step(tool.runffmpeg, params)
             if rs != 'ok':
                 return jsonify({"code": 1, "msg": rs})
         except Exception as e:
             print(e)
             return jsonify({"code": 1, "msg": str(e)})
         
-        raw_subtitles = _api_process(
-            model_name=model_name, wav_file=wav_file, language=language,
+        raw_subtitles = _run_api_step(
+            _api_process, model_name=model_name, wav_file=wav_file, language=language,
             response_format=response_format, prompt=request.form.get("prompt"),
         )
         # _api_process already returns the correct format (string for text/srt, list for json)
@@ -472,6 +489,9 @@ def checkupdate():
 if __name__ == '__main__':
     http_server = None
     try:
+        workers = cfg.sets.get("api_workers", 1)
+        if type(workers) is int and workers > 1:
+            api_pool = ThreadPool(workers)
         if not cfg.sets.get("local_models_only"):
             threading.Thread(target=tool.checkupdate).start()
         threading.Thread(target=shibie).start()
@@ -491,3 +511,6 @@ if __name__ == '__main__':
             http_server.stop()
         print("error:" + str(e))
         app.logger.error(f"[app]start error:{str(e)}")
+    finally:
+        if api_pool is not None:
+            api_pool.kill()
