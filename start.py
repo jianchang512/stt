@@ -120,27 +120,39 @@ def _load_model(name, settings):
     return WhisperModel(path, device=settings.get("devtype"), download_root=str(cfg.MODEL_DIR))
 
 
+def _release_models(device):
+    if not any(model is not None for model in cfg.MODEL_DICT.values()):
+        return
+    for name in cfg.MODEL_DICT:
+        cfg.MODEL_DICT[name] = None
+    if device == "cuda":
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass  # PyTorch 是可选依赖。
+
+
 # 后端线程处理
 def shibie():
+    active_device = cfg.devtype
     while 1:
         if len(cfg.TASK_QUEUE)<1:
-            # 不存在任务，卸载所有模型
-            for model_key in cfg.MODEL_DICT:
-                try:
-                    cfg.MODEL_DICT[model_key]=None
-                    # CPU 识别由 faster-whisper 完成，不需要加载可选的 PyTorch。
-                    if cfg.devtype == "cuda":
-                        import torch
-                        if torch.cuda.is_available():
-                            torch.cuda.empty_cache()
-                except:
-                    pass
+            _release_models(active_device)
             time.sleep(2)
             continue
     
 
         sets=cfg.parse_ini()
         task=cfg.TASK_QUEUE.pop(0)
+        if task.get("device"):
+            sets = dict(sets, devtype=task["device"])
+        device = sets.get("devtype", cfg.devtype)
+        if device != active_device:
+            # 队列仍串行执行。切换设备前卸载旧模型，避免按同名模型复用。
+            _release_models(active_device)
+            active_device = device
         print(f'{task=}')
         wav_name = task['wav_name']
         model = task['model']
@@ -200,7 +212,13 @@ def shibie():
         except Exception as e:
             cfg.progressresult[key]='error:'+str(e)
             print(str(e))
+        finally:
+            modelobj = segments = None  # 空闲或切换设备时仅由缓存持有模型。
 
+
+def _task_key(wav_name, model, language, data_type, device):
+    key = f"{wav_name}{model}{language}{data_type}"
+    return f"{key}|{device}" if device else key
 
 
 # params
@@ -221,13 +239,17 @@ def process():
     if not os.path.exists(wav_file):
         return jsonify({"code": 1, "msg": f"{wav_file} {cfg.transobj['lang5']}"})
 
-    key=f'{wav_name}{model}{language}{data_type}'
+    device = request.form.get("device", "")
+    if device not in ("", "cpu", "cuda"):
+        return jsonify({"code": 1, "msg": "请选择 CPU 或 CUDA / Select CPU or CUDA"})
+    key = _task_key(wav_name, model, language, data_type, device)
     #重设结果为none
     cfg.progressresult[key]=None
     # 重设进度为0
     cfg.progressbar[key]=0
     #存入任务队列
-    cfg.TASK_QUEUE.append({"wav_name":wav_name, "model":model, "language":language, "data_type":data_type, "wav_file":wav_file, "key":key})
+    cfg.TASK_QUEUE.append({"wav_name": wav_name, "model": model, "language": language, "device": device,
+                           "data_type": data_type, "wav_file": wav_file, "key": key})
     return jsonify({"code":0, "msg":"ing"})
 
 # 前端获取进度及完成后的结果
@@ -240,7 +262,7 @@ def progressbar():
     language = request.form.get("language")
     # 返回格式 json txt srt
     data_type = request.form.get("data_type")
-    key = f'{wav_name}{model_name}{language}{data_type}'
+    key = _task_key(wav_name, model_name, language, data_type, request.form.get("device", ""))
     if key in cfg.progressresult and  isinstance(cfg.progressresult[key],str) and cfg.progressresult[key].startswith('error:'):
         return jsonify({"code":1,"msg":cfg.progressresult[key][6:]})
 

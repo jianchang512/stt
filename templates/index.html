@@ -97,6 +97,9 @@
 		align-items:center;
 		justify-content:center
 	  }
+      .d-flex {
+        flex-wrap: wrap;
+      }
 	  .layui-form-label{
 		width:auto;
 		padding:5px;
@@ -219,6 +222,17 @@
             </div>
           </div>
 
+          <div class="layui-form-item">
+            <label class="layui-form-label" for="device" data-cn="识别设备" data-en="Device"></label>
+            <div>
+              <select id="device" name="device">
+                <option value="" data-cn="默认（{{ devtype.upper() }}）" data-en="Default ({{ devtype.upper() }})"></option>
+                <option value="cpu">CPU</option>
+                <option value="cuda">CUDA</option>
+              </select>
+            </div>
+          </div>
+
           <!-- 自动导出开关 -->
           <div class="layui-form-item">
             <label
@@ -265,8 +279,8 @@
               class="layui-btn layui-btn-danger"
               lay-submit
               lay-filter="submit"
-              data-cn="立即识别（{{ devtype.upper()}}）"
-              data-en="Start Separate ({{ devtype.upper()}})"
+              data-cn="立即识别"
+              data-en="Start recognition"
               id="submit-btn"
             >
               <i
@@ -439,7 +453,7 @@
         const settingsKey = "stt.recognitionPreferences";
         try {
           const last = JSON.parse(localStorage.getItem(settingsKey) || "{}");
-          ["model", "switch"].forEach(function (name) {
+          ["model", "switch", "device"].forEach(function (name) {
             const field = document.querySelector('select[name="' + name + '"]');
             if (field && Array.from(field.options).some(option => option.value === last[name])) {
               field.value = last[name];
@@ -594,6 +608,7 @@
           try {
             localStorage.setItem(settingsKey, JSON.stringify({
               model: field.model,
+              device: field.device,
               switch: field.switch
             }));
           } catch (error) {

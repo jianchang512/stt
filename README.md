@@ -49,6 +49,8 @@ https://github.com/jianchang512/stt/assets/3378335/d716acb6-c20c-4174-9620-f574a
 
 5. 默认使用 CPU。如果已为 NVIDIA 显卡配置好 CUDA，请打开解压目录中的 `set.ini`（如 `E:/stt/set.ini`），将 `devtype=cpu` 改为 `devtype=cuda`，保存后重启 `start.exe`。
 
+   也可以在网页的「识别设备」里选 CPU 或 CUDA。点击「立即识别」后，同一浏览器会为这个地址记住选择。选「默认」可恢复跟随 `set.ini` 的 `devtype`。网页选择只影响新提交的网页任务，不改配置文件和两个 API 的设置。使用 CUDA 前仍需配置好 NVIDIA 运行环境。
+
 
 # Docker 部署（CPU）
 
