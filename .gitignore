@@ -14,3 +14,4 @@ static/tmp
 static/file
 stslib/__pycache__
 /hotwords.txt
+/ignored_segments.txt
