@@ -112,6 +112,13 @@ def _segment_text(text):
     return cfg.cc.convert(text) if cfg.cc is not None else text
 
 
+def _plain_text_line(text, settings):
+    mark = settings.get("text_line_punctuation")
+    if mark in ("。", ".", "，", ",") and text[-1:].isalnum():
+        return text + mark
+    return text
+
+
 def _load_model(name, settings):
     name = (name or "").strip()
     if not name:
@@ -190,7 +197,7 @@ def shibie():
                     raw_subtitles.append(
                         {"line": len(raw_subtitles) + 1, "start_time": startTime, "end_time": endTime, "text": text})
                 elif data_type == 'text':
-                    raw_subtitles.append(text)
+                    raw_subtitles.append(_plain_text_line(text, sets))
                 else:
                     raw_subtitles.append(f'{len(raw_subtitles) + 1}\n{startTime} --> {endTime}\n{text}\n')
             if data_type != 'json':
@@ -424,7 +431,7 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
             raw_subtitles.append(
                 {"line": len(raw_subtitles) + 1, "start_time": startTime, "end_time": endTime, "text": text})
         elif response_format == 'text':
-            raw_subtitles.append(text)
+            raw_subtitles.append(_plain_text_line(text, sets))
         else:
             raw_subtitles.append(f'{len(raw_subtitles) + 1}\n{startTime} --> {endTime}\n{text}\n')
     
