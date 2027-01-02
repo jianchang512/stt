@@ -42,6 +42,23 @@ class ProgressTests(unittest.TestCase):
                 self.assertEqual(result["data"], 1)
                 self.assertIn("last", str(result["result"]))
 
+    def test_lost_task_returns_an_error_instead_of_zero_progress(self):
+        client = start.app.test_client()
+        fields = dict(wav_name="a.wav", model="tiny", language="en", data_type="text")
+        key = start._task_key("a.wav", "tiny", "en", "text", "")
+        for lang, hint in (("zh", "重启"), ("en", "restart")):
+            with self.subTest(lang=lang), patch.multiple(
+                start.cfg, LANG=lang, progressbar={key: 0}, progressresult={key: None}
+            ):
+                waiting = client.post("/progressbar", data=fields)
+                self.assertEqual(waiting.get_json()["data"], 0)
+                start.cfg.progressbar.clear()
+                start.cfg.progressresult.clear()
+                missing = client.post("/progressbar", data=fields)
+                self.assertEqual(missing.status_code, 500)
+                self.assertEqual(missing.get_json()["code"], 1)
+                self.assertIn(hint, missing.get_json()["msg"])
+
     def test_zero_duration_does_not_prevent_a_result(self):
         segment = SimpleNamespace(start=0, end=0, text="short")
         result = self.run_task("text", iter([segment]), duration=0)

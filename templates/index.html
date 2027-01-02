@@ -347,55 +347,59 @@
       }
       function set_status(file_name, status, color) {
         var file_element = get_file_el(file_name);
-        file_element.find(".status").html(status).show().css("color", color);
+        file_element.find(".status").text(status).show().css("color", color);
       }
 
-      var getprogress = function (file_name, field, star_time) {
-        var file_element = get_file_el(file_name);
-        var done = null;
-        var handler = function () {
-          $.post("/progressbar", field, function (res) {
-            if (res.code !== 0) {
-              done({
-                error: res.msg,
-                file_name,
-              });
-              set_status(file_name, res.msg, "#ff5722");
-			  return
-            }
-            const percentage = `${(res["data"] * 100).toFixed(2)}%`;
-            set_status(file_name, percentage, "#16b777");
-            if (res["data"] >= 1) {
-              var sec = +new Date() - star_time;
-              set_status(
-                file_name,
-                `100%     ${(sec / 1000).toFixed(2)} sec`,
-                "#16b777"
-              );
-              if (done) {
-                done({
-                  res,
-                  file_name,
-                });
-              }
+      function getprogress(file_name, field, star_time, done) {
+        let failures = 0;
+        const unavailable = language === "zh"
+          ? "无法获取识别进度，请检查服务和启动日志。"
+          : "Progress unavailable. Check the server and its logs.";
+
+        function fail(message) {
+          set_status(file_name, message, "#ff5722");
+          done({ error: message, file_name });
+        }
+
+        function poll() {
+          $.ajax({
+            url: "/progressbar",
+            method: "POST",
+            data: field,
+            dataType: "json",
+            timeout: 15000,
+          }).done(function (res) {
+            if (!res || res.code !== 0 || !Number.isFinite(res.data)) {
+              fail((res && res.code && res.msg) || unavailable);
               return;
             }
-            setTimeout(() => {
-              handler();
-            }, 500);
-          }).fail(function () {
-            setTimeout(() => {
-              handler();
-            }, 500);
+            failures = 0;
+            if (res.data >= 1) {
+              const sec = (Date.now() - star_time) / 1000;
+              set_status(file_name, `100%     ${sec.toFixed(2)} sec`, "#16b777");
+              done({ res, file_name });
+              return;
+            }
+            set_status(file_name, `${(res.data * 100).toFixed(2)}%`, "#16b777");
+            setTimeout(poll, 500);
+          }).fail(function (xhr) {
+            // 服务重启后，旧任务不存在。后端会返回 HTTP 500 和明确的错误信息。
+            const error = xhr.responseJSON;
+            if (error && error.code === 1) {
+              fail(error.msg || unavailable);
+              return;
+            }
+            // 只限制连续失败的轮询次数，排队或识别时可一直返回 0%。
+            if (++failures >= 6) {
+              fail(unavailable);
+              return;
+            }
+            set_status(file_name, language === "zh" ? "进度查询失败，正在重试…" : "Retrying progress request…", "#ffb800");
+            setTimeout(poll, Math.min(1000 * 2 ** (failures - 1), 8000));
           });
-        };
-        handler();
-        return {
-          done: function (cb) {
-            done = cb;
-          },
-        };
-      };
+        }
+        poll();
+      }
 
       function process(file, field) {
         return new Promise(function (resolve) {
@@ -415,9 +419,7 @@
 					  set_status(file.data, res.msg, "#ff5722");
 					  return;
 					}
-					getprogress(file.data, field, +new Date()).done(function (res) {
-					  resolve(res);
-					});
+					getprogress(file.data, field, Date.now(), resolve);
 				},
 				error:function (msg) {
 					set_status(file.data, msg.statusText, "#ff5722");
