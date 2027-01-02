@@ -277,7 +277,9 @@ def progressbar():
 
     progressbar = cfg.progressbar.get(key)
     if progressbar is None:
-        return jsonify({"code":1,"msg":"No this file"}),500
+        msg = ("识别任务不存在，请检查服务是否已重启。" if cfg.LANG == "zh" else
+               "Task not found. Check whether the server restarted.")
+        return jsonify({"code": 1, "msg": msg}), 500
     if progressbar>=1:
         return jsonify({"code":0, "data":progressbar, "msg":"ok", "result":cfg.progressresult[key]})
     return jsonify({"code":0, "data":progressbar, "msg":"ok"})
