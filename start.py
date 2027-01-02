@@ -182,6 +182,7 @@ def shibie():
                 continue
         try:
             limits = SubtitleLimits.from_settings(sets, data_type)
+            ignored = tool.ignored_segments()
             segments,info = modelobj.transcribe(
                 wav_file,  
                 **tool.hotword_options(),
@@ -203,7 +204,7 @@ def shibie():
                 startTime = tool.ms_to_time_string(ms=start)
                 endTime = tool.ms_to_time_string(ms=end)
                 text = _segment_text(segment.text)
-                if not text:
+                if not text or text in ignored:
                     continue
                 if data_type == 'json':
                     # 原语言字幕
@@ -446,6 +447,7 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
         raise
         
     limits = SubtitleLimits.from_settings(sets, response_format)
+    ignored = tool.ignored_segments()
     segments,info = model.transcribe(
         wav_file, 
         **tool.hotword_options(),
@@ -463,7 +465,7 @@ def _api_process(model_name,wav_file,language=None,response_format="text",prompt
         startTime = tool.ms_to_time_string(ms=start)
         endTime = tool.ms_to_time_string(ms=end)
         text = _segment_text(segment.text)
-        if not text:
+        if not text or text in ignored:
             continue
         if response_format == 'json':
             # 原语言字幕
